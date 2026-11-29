@@ -11,7 +11,7 @@ from textual.widgets import ContentSwitcher
 from muplayer.domain import Song
 from muplayer.infrastructure.i18n import t
 from muplayer.interface.tui.mixins.playback import PlaybackMixin
-from muplayer.interface.tui.modals import Configurations, SelectPlaylistModal
+from muplayer.interface.tui.modals import Configurations, ConfirmModal, SelectPlaylistModal
 from muplayer.interface.tui.views import DiscoverView, HomeView
 from muplayer.interface.tui.widgets import Header, MiniPlayer, Sidebar, SongList
 
@@ -80,16 +80,61 @@ class NavigationMixin(MessagePump):
 
         with contextlib.suppress(NoMatches):
             song_list = self.query_one(SongList)
+            song_list.playlist_name = event.name
             song_list.songs = songs
             song_list.title = event.name
             song_list.show_header = True
         self._show_main_content("song-list-view")
+
+    @on(SongList.RemoveSongRequested)
+    async def _handle_remove_song(self, event: SongList.RemoveSongRequested) -> None:
+        success, msg = await self.library_service.remove_song_from_playlist(event.playlist_name, event.song_index)
+        self.notify(msg, severity="information" if success else "error")
+
+        if success:
+            updated = await self.library_service.get_playlist_by_name(event.playlist_name)
+            with contextlib.suppress(NoMatches):
+                song_list = self.query_one(SongList)
+                if song_list.playlist_name == event.playlist_name:
+                    song_list.songs = updated.songs if updated else []
+
+    @on(SongList.DeletePlaylistRequested)
+    def _handle_delete_playlist(self, event: SongList.DeletePlaylistRequested) -> None:
+        def on_confirm(confirmed: bool | None) -> None:
+            if confirmed:
+                self.run_worker(self._async_delete_playlist(event.playlist_name), exclusive=False)
+
+        self.push_screen(
+            ConfirmModal(
+                title=t("confirm_delete_playlist_title"),
+                message=t("confirm_delete_playlist_msg", name=event.playlist_name),
+                confirm_label=t("confirm_btn_delete"),
+            ),
+            on_confirm,
+        )
+
+    async def _async_delete_playlist(self, playlist_name: str) -> None:
+        success, msg = await self.library_service.delete_playlist(playlist_name)
+        self.notify(msg, severity="information" if success else "error")
+
+        if success:
+            playlists = await self.library_service.get_playlists()
+            with contextlib.suppress(NoMatches):
+                self.query_one(Sidebar).playlist_names = [p.name for p in playlists]
+            with contextlib.suppress(NoMatches):
+                song_list = self.query_one(SongList)
+                song_list.playlist_name = None
+                song_list.songs = []
+                song_list.title = ""
+            self._show_main_content("home-view")
 
     @on(Sidebar.HistoryRequested)
     async def _handle_history_requested(self, event: Sidebar.HistoryRequested) -> None:
         history = await self.library_service.get_history()
         with contextlib.suppress(NoMatches):
             song_list = self.query_one(SongList)
+            song_list.playlist_name = None
+            song_list.title = ""
             song_list.songs = history
             song_list.show_header = False
         self._show_main_content("song-list-view")

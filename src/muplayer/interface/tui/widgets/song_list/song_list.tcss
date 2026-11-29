@@ -16,6 +16,7 @@ SongList #content-header {
 
 SongList .view-title {
     width: 1fr;
+    height: 3;
     background: transparent;
     color: $text;
     text-style: bold;
@@ -36,6 +37,25 @@ SongList Button#play-all-btn:focus {
 
 SongList Button#play-all-btn:hover {
     background: $primary-lighten-1;
+    border-top: none;
+    border-bottom: none;
+}
+
+SongList Button#delete-playlist-btn,
+SongList Button#delete-playlist-btn:focus {
+    min-width: 13;
+    height: 3;
+    margin-right: 1;
+    background: $error;
+    color: $background;
+    text-style: bold;
+    border: none;
+    border-top: none;
+    border-bottom: none;
+}
+
+SongList Button#delete-playlist-btn:hover {
+    background: $error-lighten-1;
     border-top: none;
     border-bottom: none;
 }

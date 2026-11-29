@@ -1,0 +1,70 @@
+ConfirmModal {
+    align: center middle;
+    background: transparent;
+}
+
+ConfirmModal #confirm-modal-container {
+    width: 48;
+    max-width: 90%;
+    height: auto;
+    padding: 1 2;
+    background: $surface;
+    border: tall $error;
+}
+
+ConfirmModal #confirm-modal-title {
+    width: 100%;
+    text-style: bold;
+    color: $text;
+    margin-bottom: 1;
+}
+
+ConfirmModal #confirm-modal-message {
+    width: 100%;
+    color: $text-muted;
+    margin-bottom: 1;
+}
+
+ConfirmModal #confirm-modal-buttons {
+    width: 100%;
+    height: 3;
+    align: right middle;
+}
+
+ConfirmModal Button#cancel-delete-btn,
+ConfirmModal Button#cancel-delete-btn:focus {
+    min-width: 12;
+    height: 3;
+    margin-left: 1;
+    background: $surface-lighten-1;
+    color: $text;
+    text-style: bold;
+    border: none;
+    border-top: none;
+    border-bottom: none;
+}
+
+ConfirmModal Button#cancel-delete-btn:hover {
+    background: $surface-lighten-2;
+    border-top: none;
+    border-bottom: none;
+}
+
+ConfirmModal Button#confirm-delete-btn,
+ConfirmModal Button#confirm-delete-btn:focus {
+    min-width: 12;
+    height: 3;
+    margin-left: 1;
+    background: $error;
+    color: $background;
+    text-style: bold;
+    border: none;
+    border-top: none;
+    border-bottom: none;
+}
+
+ConfirmModal Button#confirm-delete-btn:hover {
+    background: $error-lighten-1;
+    border-top: none;
+    border-bottom: none;
+}
