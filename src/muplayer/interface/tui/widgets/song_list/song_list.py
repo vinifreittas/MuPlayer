@@ -22,6 +22,7 @@ class SongList(Vertical):
     songs = reactive[list[Song]]([])
     title: reactive[str] = reactive("")
     show_header: reactive[bool] = reactive(True)
+    playlist_name: reactive[str | None] = reactive(None)
 
     class SongSelected(Message):
         def __init__(self, song: Song, context_songs: list[Song]):
@@ -34,18 +35,35 @@ class SongList(Vertical):
             super().__init__()
             self.context_songs = context_songs
 
+    class RemoveSongRequested(Message):
+        def __init__(self, playlist_name: str, song_index: int) -> None:
+            super().__init__()
+            self.playlist_name = playlist_name
+            self.song_index = song_index
+
+    class DeletePlaylistRequested(Message):
+        def __init__(self, playlist_name: str) -> None:
+            super().__init__()
+            self.playlist_name = playlist_name
+
     def compose(self) -> ComposeResult:
         with Horizontal(id="content-header"):
             yield Label(t("songs_title"), id="songs-header-title", classes="view-title")
+            yield Button(t("delete_playlist_btn"), variant="error", id="delete-playlist-btn")
             yield Button(t("play_all_btn"), variant="primary", id="play-all-btn")
 
         yield ListView(id="song-playlist", classes="song-items")
+
+    def on_mount(self) -> None:
+        with contextlib.suppress(NoMatches):
+            self.query_one("#delete-playlist-btn", Button).display = bool(self.playlist_name)
 
     def update_translations(self) -> None:
         """Update static label texts to match current locale."""
         with contextlib.suppress(NoMatches):
             self.query_one("#songs-header-title", Label).update(self.title or t("songs_title"))
             self.query_one("#play-all-btn", Button).label = t("play_all_btn")
+            self.query_one("#delete-playlist-btn", Button).label = t("delete_playlist_btn")
 
     def watch_title(self, title: str) -> None:
         with contextlib.suppress(NoMatches):
@@ -55,12 +73,23 @@ class SongList(Vertical):
         with contextlib.suppress(NoMatches):
             self.query_one("#content-header").display = show
 
+    def watch_playlist_name(self, playlist_name: str | None) -> None:
+        with contextlib.suppress(NoMatches):
+            self.query_one("#delete-playlist-btn", Button).display = bool(playlist_name)
+        if self.songs:
+            self._render_songs(self.songs)
+
     def watch_songs(self, songs: list[Song]) -> None:
-        song_listview = self.query_one("#song-playlist", ListView)
-        song_listview.clear()
-        if songs:
-            items = [SongItem(idx, song) for idx, song in enumerate(songs, start=1)]
-            song_listview.mount(*items)
+        self._render_songs(songs)
+
+    def _render_songs(self, songs: list[Song]) -> None:
+        with contextlib.suppress(NoMatches):
+            song_listview = self.query_one("#song-playlist", ListView)
+            song_listview.clear()
+            if songs:
+                removable = bool(self.playlist_name)
+                items = [SongItem(idx, song, removable=removable) for idx, song in enumerate(songs, start=1)]
+                song_listview.mount(*items)
 
     @on(ListView.Selected, ".song-items")
     def _on_song_click(self, event: ListView.Selected) -> None:
@@ -71,3 +100,13 @@ class SongList(Vertical):
     def _on_play_all_press(self) -> None:
         if self.songs:
             self.post_message(self.PlayAll(self.songs))
+
+    @on(SongItem.RemoveRequested)
+    def _on_song_remove_requested(self, event: SongItem.RemoveRequested) -> None:
+        if self.playlist_name:
+            self.post_message(self.RemoveSongRequested(self.playlist_name, event.song_index))
+
+    @on(Button.Pressed, "#delete-playlist-btn")
+    def _on_delete_playlist_press(self) -> None:
+        if self.playlist_name:
+            self.post_message(self.DeletePlaylistRequested(self.playlist_name))

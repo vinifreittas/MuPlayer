@@ -46,6 +46,11 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         # SongList Widget
         "songs_title": "Songs",
         "play_all_btn": "▶ Play All",
+        "delete_playlist_btn": "🗑 Delete",
+        # ConfirmModal
+        "confirm_delete_playlist_title": "Delete Playlist",
+        "confirm_delete_playlist_msg": "Are you sure you want to delete '{name}'?",
+        "confirm_btn_delete": "Delete",
         # Configurations Screen
         "config_title": "Application Settings",
         "config_search_limit": "Max Search Results:",
@@ -60,6 +65,11 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "modal_new_placeholder": "New playlist name...",
         "modal_btn_add": "Add",
         "modal_btn_cancel": "Cancel",
+        # TerminalTooSmallScreen
+        "terminal_too_small_title": "⚠  Terminal Too Small ",
+        "terminal_too_small_current": "Current size: {width}x{height}",
+        "terminal_too_small_required": "Minimum required: {min_width}x{min_height}",
+        "terminal_too_small_hint": "\nPlease enlarge your terminal window.",
         # General
         "update_outside_venv": (
             "Warning: You are not running inside a virtual environment.\n"
@@ -100,6 +110,11 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         # SongList Widget
         "songs_title": "Músicas",
         "play_all_btn": "▶ Tocar Todas",
+        "delete_playlist_btn": "🗑 Deletar",
+        # ConfirmModal
+        "confirm_delete_playlist_title": "Deletar Playlist",
+        "confirm_delete_playlist_msg": "Tem certeza que deseja deletar '{name}'?",
+        "confirm_btn_delete": "Deletar",
         # Configurations Screen
         "config_title": "Configurações do Aplicativo",
         "config_search_limit": "Limite de Busca:",
@@ -114,6 +129,11 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "modal_new_placeholder": "Nome da nova playlist...",
         "modal_btn_add": "Adicionar",
         "modal_btn_cancel": "Cancelar",
+        # TerminalTooSmallScreen
+        "terminal_too_small_title": "⚠  Terminal Muito Pequeno ",
+        "terminal_too_small_current": "Tamanho atual: {width}x{height}",
+        "terminal_too_small_required": "Mínimo necessário: {min_width}x{min_height}",
+        "terminal_too_small_hint": "\nPor favor, aumente a janela do terminal.",
         # General
         "update_outside_venv": (
             "Atenção: Você não está dentro de um ambiente virtual (venv).\n"

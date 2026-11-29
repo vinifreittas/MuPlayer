@@ -22,14 +22,14 @@ SongItem Horizontal {
 
 /* Song Columns */
 SongItem .song-idx {
-    width: 5%;
+    width: 4;
     background: transparent;
     color: $text-muted;
     content-align: left middle;
 }
 
 SongItem .song-title {
-    width: 40%;
+    width: 1fr;
     background: transparent;
     color: $text;
     text-style: bold;
@@ -37,15 +37,37 @@ SongItem .song-title {
 }
 
 SongItem .song-artist {
-    width: 40%;
+    width: 1fr;
     background: transparent;
     color: $text-muted;
     content-align: left middle;
 }
 
 SongItem .song-duration {
-    width: 15%;
+    width: 7;
     background: transparent;
     color: $text-muted;
     content-align: right middle;
+}
+
+SongItem Button.remove-song-btn,
+SongItem Button.remove-song-btn:focus {
+    width: 4;
+    min-width: 4;
+    height: 1;
+    border: none;
+    border-top: none;
+    border-bottom: none;
+    padding: 0;
+    margin-left: 1;
+    background: transparent;
+    color: $text-muted;
+}
+
+SongItem Button.remove-song-btn:hover {
+    background: $surface-lighten-2;
+    color: $error;
+    border: none;
+    border-top: none;
+    border-bottom: none;
 }

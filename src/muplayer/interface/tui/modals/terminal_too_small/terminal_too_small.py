@@ -6,6 +6,8 @@ from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Label
 
+from muplayer.infrastructure.i18n import t
+
 
 class TerminalTooSmallScreen(ModalScreen[None]):
     """Modal screen displayed when the terminal window is smaller than minimum required dimensions."""
@@ -29,13 +31,21 @@ class TerminalTooSmallScreen(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="small-term-box"):
-            yield Label("⚠️  Terminal Too Small ", id="small-term-title")
-            yield Label(f"Current size: {self.current_width}x{self.current_height}", id="small-term-current")
-            yield Label(f"Minimum required: {self.min_width}x{self.min_height}", id="small-term-required")
-            yield Label("\nPlease enlarge your terminal window.", id="small-term-hint")
+            yield Label(t("terminal_too_small_title"), id="small-term-title")
+            yield Label(
+                t("terminal_too_small_current", width=self.current_width, height=self.current_height),
+                id="small-term-current",
+            )
+            yield Label(
+                t("terminal_too_small_required", min_width=self.min_width, min_height=self.min_height),
+                id="small-term-required",
+            )
+            yield Label(t("terminal_too_small_hint"), id="small-term-hint")
 
     def update_dimensions(self, width: int, height: int) -> None:
         self.current_width = width
         self.current_height = height
         with contextlib.suppress(Exception):
-            self.query_one("#small-term-current", Label).update(f"Current size: {width}x{height}")
+            self.query_one("#small-term-current", Label).update(
+                t("terminal_too_small_current", width=width, height=height)
+            )
