@@ -179,8 +179,9 @@ jobs:
             -Dd3d-hwaccel=disabled -Dd3d9-hwaccel=disabled -Dgl-dxinterop-d3d9=disabled \
             -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled -Dwin32-smtc=disabled \
             -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled \
-            -Dc_link_args="['-static-libgcc','-static-libstdc++','-Wl,-Bstatic','-lwinpthread','-Wl,-Bdynamic']" \
-            -Dcpp_link_args="['-static-libgcc','-static-libstdc++','-Wl,-Bstatic','-lwinpthread','-Wl,-Bdynamic']"
+            -Dc_link_args="-lstdc++" \
+            -Dc_link_args="['-static-libgcc','-static-libstdc++','-Wl,-Bstatic','-lstdc++','-lwinpthread','-Wl,-Bdynamic']" \
+            -Dcpp_link_args="['-static-libgcc','-static-libstdc++','-Wl,-Bstatic','-lstdc++','-lwinpthread','-Wl,-Bdynamic']"
           ninja -C "mpv-${MPV_VERSION}/build"
           strip --strip-unneeded "mpv-${MPV_VERSION}/build/libmpv-2.dll"
           cp "mpv-${MPV_VERSION}/build/libmpv-2.dll" "$GITHUB_WORKSPACE/libmpv-2.dll"
@@ -365,7 +366,8 @@ jobs:
             -Dcocoa=disabled -Ddirect3d=disabled -Dd3d11=disabled \
             -Dvaapi=disabled -Dvaapi-drm=disabled -Dvaapi-wayland=disabled -Dvaapi-x11=disabled \
             -Dvdpau=disabled -Dcuda-hwaccel=disabled \
-            -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled
+            -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled \
+            -Dc_link_args="-lstdc++"
           ninja -C "mpv-${MPV_VERSION}/build"
           cp -L "mpv-${MPV_VERSION}/build/libmpv.so.2" "$GITHUB_WORKSPACE/libmpv.so.2"
           strip --strip-unneeded "$GITHUB_WORKSPACE/libmpv.so.2"
@@ -541,12 +543,13 @@ jobs:
             -Dsdl2=disabled -Dsdl2-audio=disabled -Dsdl2-video=disabled -Dsdl2-gamepad=disabled \
             -Dcaca=disabled -Dsixel=disabled -Dx11=disabled -Dxv=disabled -Dwayland=disabled -Ddmabuf-wayland=disabled \
             -Ddrm=disabled -Dgbm=disabled -Dgl=disabled -Dplain-gl=disabled -Degl=disabled -Dvulkan=disabled \
-            -Dcocoa=disabled -Dgl-cocoa=disabled -Dmacos-cocoa-cb=disabled \
+            -Dcocoa=enabled -Dgl-cocoa=disabled -Dmacos-cocoa-cb=disabled \
             -Dmacos-media-player=disabled -Dmacos-touchbar=disabled -Dswift-build=disabled \
             -Dvideotoolbox-gl=disabled -Dvideotoolbox-pl=disabled -Dios-gl=disabled \
             -Dd3d11=disabled -Ddirect3d=disabled \
             -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled \
-            -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled
+            -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled \
+            -Dc_link_args="-lstdc++"
           ninja -C "mpv-${MPV_VERSION}/build"
           cp -L "mpv-${MPV_VERSION}/build/libmpv.dylib" "$GITHUB_WORKSPACE/libmpv.dylib"
           strip -x "$GITHUB_WORKSPACE/libmpv.dylib"
