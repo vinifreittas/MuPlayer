@@ -222,7 +222,7 @@ jobs:
           decoders = {d.get('codec') for d in (p.decoder_list or [])}
 
           assert {'http', 'https', 'tcp', 'tls', 'file'} <= protocols, f'Missing protocols: {protocols}'
-          assert {'matroska', 'mov', 'hls', 'mpegts', 'aac', 'ogg', 'mp3', 'flac', 'wav'} <= demuxers, f'Missing demuxers: {demuxers}'
+          assert {'matroska,webm', 'mov,mp4,m4a,3gp,3g2,mj2', 'hls', 'mpegts', 'aac', 'ogg', 'mp3', 'flac', 'wav'} <= demuxers, f'Missing demuxers: {demuxers}'
           assert {'opus', 'aac', 'aac_latm', 'vorbis', 'ac3', 'eac3', 'mp3', 'flac'} <= decoders, f'Missing decoders: {decoders}'
           p.terminate()
           print(f'Windows smoke test PASSED! libmpv-2.dll size: {dll.stat().st_size / (1024*1024):.2f} MiB')
@@ -410,7 +410,7 @@ jobs:
           decoders = {d.get("codec") for d in (p.decoder_list or [])}
 
           assert {"http", "https", "tcp", "tls", "file"} <= protocols, f"Missing protocols: {protocols}"
-          assert {"matroska", "mov", "hls", "mpegts", "aac", "ogg", "mp3", "flac", "wav"} <= demuxers, f"Missing demuxers: {demuxers}"
+          assert {"matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2", "hls", "mpegts", "aac", "ogg", "mp3", "flac", "wav"} <= demuxers, f"Missing demuxers: {demuxers}"
           assert {"opus", "aac", "aac_latm", "vorbis", "ac3", "eac3", "mp3", "flac"} <= decoders, f"Missing decoders: {decoders}"
           p.terminate()
           print(f"Linux smoke test PASSED! libmpv.so.2 size: {so.stat().st_size / (1024*1024):.2f} MiB")
@@ -591,7 +591,7 @@ jobs:
           decoders = {d.get("codec") for d in (p.decoder_list or [])}
 
           assert {"http", "https", "tcp", "tls", "file"} <= protocols, f"Missing protocols: {protocols}"
-          assert {"matroska", "mov", "hls", "mpegts", "aac", "ogg", "mp3", "flac", "wav"} <= demuxers, f"Missing demuxers: {demuxers}"
+          assert {"matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2", "hls", "mpegts", "aac", "ogg", "mp3", "flac", "wav"} <= demuxers, f"Missing demuxers: {demuxers}"
           assert {"opus", "aac", "aac_latm", "vorbis", "ac3", "eac3", "mp3", "flac"} <= decoders, f"Missing decoders: {decoders}"
           p.terminate()
           print(f"macOS smoke test PASSED! libmpv.dylib size: {dylib.stat().st_size / (1024*1024):.2f} MiB")
