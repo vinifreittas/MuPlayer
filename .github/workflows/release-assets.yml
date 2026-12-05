@@ -8,16 +8,22 @@ on:
         required: true
         default: 'latest'
 
+env:
+  FFMPEG_VERSION: '7.1.1'
+  LIBPLACEBO_VERSION: '7.349.0'
+  LIBASS_VERSION: '0.17.3'
+  FREETYPE_VERSION: '2.13.3'
+  FRIBIDI_VERSION: '1.0.16'
+  HARFBUZZ_VERSION: '10.1.0'
+  MPV_VERSION: '0.39.0'
+  MBEDTLS_VERSION: '3.6.2'
+
 jobs:
   bundle-windows:
-    name: Bundle Windows assets (qjs + libmpv-2.dll)
+    name: Bundle Windows assets (qjs + minimal libmpv-2.dll)
     runs-on: windows-latest
 
     steps:
-      - name: Install 7zip
-        run: choco install 7zip -y
-        shell: pwsh
-
       - name: Download qjs binaries from quickjs-ng latest release
         shell: pwsh
         run: |
@@ -46,18 +52,148 @@ jobs:
             }
           }
 
-      - name: Download libmpv-2.dll from mpv-winbuild-cmake latest release
+      - name: Set up MSYS2 (MINGW64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-meson
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-nasm
+
+      - name: Build minimal audio-only libmpv-2.dll
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          PREFIX="/tmp/mpv-deps"
+          SRC="/tmp/mpv-src"
+          mkdir -p "$PREFIX" "$SRC"
+          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/lib64/pkgconfig"
+          export PKG_CONFIG="pkgconf --static"
+          NPROC=$(nproc)
+
+          cd "$SRC"
+          curl -fsSLO "https://github.com/fribidi/fribidi/releases/download/v${FRIBIDI_VERSION}/fribidi-${FRIBIDI_VERSION}.tar.xz"
+          curl -fsSLO "https://download.savannah.gnu.org/releases/freetype/freetype-${FREETYPE_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/harfbuzz/harfbuzz/releases/download/${HARFBUZZ_VERSION}/harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/libass/libass/releases/download/${LIBASS_VERSION}/libass-${LIBASS_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/haasn/libplacebo/archive/refs/tags/v${LIBPLACEBO_VERSION}.tar.gz"
+          curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/mpv-player/mpv/archive/refs/tags/v${MPV_VERSION}.tar.gz"
+
+          # 1. fribidi (static)
+          tar -xf "fribidi-${FRIBIDI_VERSION}.tar.xz"
+          meson setup "fribidi-${FRIBIDI_VERSION}/build" "fribidi-${FRIBIDI_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Ddocs=false -Dtests=false -Dbin=false
+          ninja -C "fribidi-${FRIBIDI_VERSION}/build" install
+
+          # 2. freetype (static, minimal)
+          tar -xf "freetype-${FREETYPE_VERSION}.tar.xz"
+          meson setup "freetype-${FREETYPE_VERSION}/build" "freetype-${FREETYPE_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Dbzip2=disabled -Dpng=disabled -Dbrotli=disabled -Dzlib=disabled -Dharfbuzz=disabled
+          ninja -C "freetype-${FREETYPE_VERSION}/build" install
+
+          # 3. harfbuzz (static, minimal)
+          tar -xf "harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
+          meson setup "harfbuzz-${HARFBUZZ_VERSION}/build" "harfbuzz-${HARFBUZZ_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Dtests=disabled -Ddocs=disabled -Dbenchmark=disabled \
+            -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=disabled -Dfreetype=enabled
+          ninja -C "harfbuzz-${HARFBUZZ_VERSION}/build" install
+
+          # 4. libass (static, no fontconfig)
+          tar -xf "libass-${LIBASS_VERSION}.tar.xz"
+          (
+            cd "libass-${LIBASS_VERSION}"
+            ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared \
+              --disable-fontconfig --disable-require-system-font-provider --disable-test
+            make -j"$NPROC" install
+          )
+
+          # 5. libplacebo (static, CPU-only minimal)
+          tar -xf "v${LIBPLACEBO_VERSION}.tar.gz"
+          meson setup "libplacebo-${LIBPLACEBO_VERSION}/build" "libplacebo-${LIBPLACEBO_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Dvulkan=disabled -Dopengl=disabled -Dd3d11=disabled \
+            -Dshaderc=disabled -Dglslang=disabled -Dlcms=disabled \
+            -Dxxhash=disabled -Dlibdovi=disabled -Ddemos=false -Dtests=false
+          ninja -C "libplacebo-${LIBPLACEBO_VERSION}/build" install
+
+          # 6. FFmpeg (static, audio-only + YouTube protocols/demuxers/decoders + schannel)
+          tar -xf "ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          (
+            cd "ffmpeg-${FFMPEG_VERSION}"
+            ./configure \
+              --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared --enable-small \
+              --disable-programs --disable-doc --disable-debug \
+              --disable-everything --disable-avdevice --disable-postproc --disable-hwaccels \
+              --disable-iconv --disable-zlib --disable-bzlib --disable-lzma \
+              --enable-avutil --enable-avcodec --enable-avformat \
+              --enable-swresample --enable-avfilter --enable-swscale \
+              --enable-network --enable-schannel \
+              --enable-protocol=file,http,https,tcp,tls,hls,crypto \
+              --enable-demuxer=matroska,mov,hls,mpegts,aac,ogg,mp3,flac,wav \
+              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp2,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
+              --enable-parser=opus,aac,aac_latm,vorbis,ac3,mpegaudio,flac \
+              --enable-bsf=aac_adtstoasc \
+              --enable-filter=abuffer,abuffersink,aresample,aformat,anull,volume
+            make -j"$NPROC" install
+          )
+
+          # 7. mpv (libmpv-2.dll, audio-only, static deps + static MinGW runtime)
+          tar -xf "v${MPV_VERSION}.tar.gz"
+          meson setup "mpv-${MPV_VERSION}/build" "mpv-${MPV_VERSION}" \
+            --prefix="$PREFIX" --buildtype=release --prefer-static \
+            -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
+            -Dwasapi=enabled -Diconv=disabled -Dzlib=disabled \
+            -Dx11=disabled -Dwayland=disabled -Dgl=disabled -Dvulkan=disabled \
+            -Dd3d11=disabled -Degl=disabled -Dgbm=disabled -Ddrm=disabled \
+            -Dsdl2=disabled -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled \
+            -Dlua=disabled -Djavascript=disabled -Duchardet=disabled -Drubberband=disabled \
+            -Dzimg=disabled -Dlcms2=disabled -Dlibarchive=disabled -Dlibbluray=disabled -Ddvdnav=disabled \
+            -Dc_link_args="-static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic" \
+            -Dcpp_link_args="-static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"
+          ninja -C "mpv-${MPV_VERSION}/build"
+          strip --strip-unneeded "mpv-${MPV_VERSION}/build/libmpv-2.dll"
+          cp "mpv-${MPV_VERSION}/build/libmpv-2.dll" "$GITHUB_WORKSPACE/libmpv-2.dll"
+          ls -lh "$GITHUB_WORKSPACE/libmpv-2.dll"
+
+      - name: Smoke test libmpv-2.dll via python-mpv (outside MSYS2)
         shell: pwsh
         run: |
-          $release = Invoke-RestMethod "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest"
-          $asset = $release.assets | Where-Object { $_.name -like "mpv-dev-x86_64-*.7z" -and $_.name -notlike "*-v3-*" } | Select-Object -First 1
-          if ($asset) {
-            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile mpv-dev.7z
-            & "C:\Program Files\7-Zip\7z.exe" e mpv-dev.7z libmpv-2.dll -y
-            Write-Host "Extracted libmpv-2.dll"
-          } else {
-            Write-Error "mpv-dev asset not found"
-          }
+          python -m pip install --quiet python-mpv
+          python -c @"
+          import ctypes, os
+          from pathlib import Path
+
+          dll = Path('libmpv-2.dll').resolve()
+          os.environ['PATH'] = str(dll.parent) + os.pathsep + os.environ.get('PATH', '')
+          ctypes.CDLL(str(dll))
+
+          import mpv
+          p = mpv.MPV(video=False, ytdl=False)
+          p['user-agent'] = 'MuPlayer-SmokeTest/1.0'
+          p.volume = 50
+          p.pause = True
+          _ = p.time_pos
+
+          protocols = set(p.protocol_list or [])
+          demuxers = set(p.demuxer_lavf_list or [])
+          decoders = {d.get('codec') for d in (p.decoder_list or [])}
+
+          assert {'http', 'https', 'tcp', 'tls', 'file'} <= protocols, f'Missing protocols: {protocols}'
+          assert {'matroska', 'mov', 'hls', 'mpegts', 'aac', 'ogg', 'mp3', 'flac', 'wav'} <= demuxers, f'Missing demuxers: {demuxers}'
+          assert {'opus', 'aac', 'aac_latm', 'vorbis', 'ac3', 'eac3', 'mp3', 'flac'} <= decoders, f'Missing decoders: {decoders}'
+          p.terminate()
+          print(f'Windows smoke test PASSED! libmpv-2.dll size: {dll.stat().st_size / (1024*1024):.2f} MiB')
+          "@
 
       - name: Upload Windows assets
         uses: actions/upload-artifact@v4
@@ -72,36 +208,304 @@ jobs:
             libmpv-2.dll
 
   bundle-linux:
-    name: Bundle Linux libmpv asset
+    name: Bundle Linux minimal libmpv asset
     runs-on: ubuntu-latest
 
     steps:
-      - name: Install libmpv
-        run: sudo apt-get update && sudo apt-get install -y libmpv-dev
-
-      - name: Locate and copy libmpv shared library
+      - name: Install build dependencies
         run: |
-          LIB=$(ldconfig -p | grep 'libmpv.so' | awk '{print $NF}' | head -1)
-          cp "$LIB" libmpv.so.2
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential meson ninja-build pkg-config nasm cmake curl xz-utils \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev
 
-      - name: Upload libmpv.so.2
+      - name: Build minimal audio-only libmpv.so.2
+        run: |
+          set -euo pipefail
+          PREFIX="/tmp/mpv-deps"
+          SRC="/tmp/mpv-src"
+          mkdir -p "$PREFIX" "$SRC"
+          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/lib/x86_64-linux-gnu/pkgconfig"
+          NPROC=$(nproc)
+
+          cd "$SRC"
+          curl -fsSLO "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-${MBEDTLS_VERSION}/mbedtls-${MBEDTLS_VERSION}.tar.bz2"
+          curl -fsSLO "https://github.com/fribidi/fribidi/releases/download/v${FRIBIDI_VERSION}/fribidi-${FRIBIDI_VERSION}.tar.xz"
+          curl -fsSLO "https://download.savannah.gnu.org/releases/freetype/freetype-${FREETYPE_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/harfbuzz/harfbuzz/releases/download/${HARFBUZZ_VERSION}/harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/libass/libass/releases/download/${LIBASS_VERSION}/libass-${LIBASS_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/haasn/libplacebo/archive/refs/tags/v${LIBPLACEBO_VERSION}.tar.gz"
+          curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/mpv-player/mpv/archive/refs/tags/v${MPV_VERSION}.tar.gz"
+
+          # 1. mbedTLS (static + PIC for portable HTTPS without distro OpenSSL coupling)
+          tar -xf "mbedtls-${MBEDTLS_VERSION}.tar.bz2"
+          cmake -S "mbedtls-${MBEDTLS_VERSION}" -B "mbedtls-${MBEDTLS_VERSION}/build" -G Ninja \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON \
+            -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF
+          ninja -C "mbedtls-${MBEDTLS_VERSION}/build" install
+
+          # 2. fribidi (static + PIC)
+          tar -xf "fribidi-${FRIBIDI_VERSION}.tar.xz"
+          meson setup "fribidi-${FRIBIDI_VERSION}/build" "fribidi-${FRIBIDI_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Db_staticpic=true -Ddocs=false -Dtests=false -Dbin=false
+          ninja -C "fribidi-${FRIBIDI_VERSION}/build" install
+
+          # 3. freetype (static + PIC, minimal)
+          tar -xf "freetype-${FREETYPE_VERSION}.tar.xz"
+          meson setup "freetype-${FREETYPE_VERSION}/build" "freetype-${FREETYPE_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Db_staticpic=true -Dbzip2=disabled -Dpng=disabled -Dbrotli=disabled -Dzlib=disabled -Dharfbuzz=disabled
+          ninja -C "freetype-${FREETYPE_VERSION}/build" install
+
+          # 4. harfbuzz (static + PIC, minimal)
+          tar -xf "harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
+          meson setup "harfbuzz-${HARFBUZZ_VERSION}/build" "harfbuzz-${HARFBUZZ_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Db_staticpic=true -Dtests=disabled -Ddocs=disabled -Dbenchmark=disabled \
+            -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=disabled -Dfreetype=enabled
+          ninja -C "harfbuzz-${HARFBUZZ_VERSION}/build" install
+
+          # 5. libass (static + PIC, no fontconfig)
+          tar -xf "libass-${LIBASS_VERSION}.tar.xz"
+          (
+            cd "libass-${LIBASS_VERSION}"
+            CFLAGS="-fPIC" ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared --with-pic \
+              --disable-fontconfig --disable-require-system-font-provider --disable-test
+            make -j"$NPROC" install
+          )
+
+          # 6. libplacebo (static + PIC, CPU-only minimal)
+          tar -xf "v${LIBPLACEBO_VERSION}.tar.gz"
+          meson setup "libplacebo-${LIBPLACEBO_VERSION}/build" "libplacebo-${LIBPLACEBO_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Db_staticpic=true -Dvulkan=disabled -Dopengl=disabled -Dd3d11=disabled \
+            -Dshaderc=disabled -Dglslang=disabled -Dlcms=disabled \
+            -Dxxhash=disabled -Dlibdovi=disabled -Ddemos=false -Dtests=false
+          ninja -C "libplacebo-${LIBPLACEBO_VERSION}/build" install
+
+          # 7. FFmpeg (static + PIC, audio-only + YouTube protocols/demuxers/decoders + mbedTLS)
+          tar -xf "ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          (
+            cd "ffmpeg-${FFMPEG_VERSION}"
+            ./configure \
+              --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared --enable-pic --enable-small \
+              --enable-version3 --enable-mbedtls \
+              --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib" \
+              --disable-programs --disable-doc --disable-debug \
+              --disable-everything --disable-avdevice --disable-postproc --disable-hwaccels \
+              --disable-iconv --disable-zlib --disable-bzlib --disable-lzma \
+              --enable-avutil --enable-avcodec --enable-avformat \
+              --enable-swresample --enable-avfilter --enable-swscale \
+              --enable-network \
+              --enable-protocol=file,http,https,tcp,tls,hls,crypto \
+              --enable-demuxer=matroska,mov,hls,mpegts,aac,ogg,mp3,flac,wav \
+              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp2,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
+              --enable-parser=opus,aac,aac_latm,vorbis,ac3,mpegaudio,flac \
+              --enable-bsf=aac_adtstoasc \
+              --enable-filter=abuffer,abuffersink,aresample,aformat,anull,volume
+            make -j"$NPROC" install
+          )
+
+          # 8. mpv (libmpv.so.2, audio-only, static deps)
+          tar -xf "v${MPV_VERSION}.tar.gz"
+          meson setup "mpv-${MPV_VERSION}/build" "mpv-${MPV_VERSION}" \
+            --prefix="$PREFIX" --buildtype=release --prefer-static \
+            -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
+            -Dpipewire=enabled -Dpulse=enabled -Dalsa=enabled \
+            -Diconv=disabled -Dzlib=disabled \
+            -Dx11=disabled -Dwayland=disabled -Dgl=disabled -Dvulkan=disabled \
+            -Degl=disabled -Dgbm=disabled -Ddrm=disabled \
+            -Dsdl2=disabled -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled \
+            -Dlua=disabled -Djavascript=disabled -Duchardet=disabled -Drubberband=disabled \
+            -Dzimg=disabled -Dlcms2=disabled -Dlibarchive=disabled -Dlibbluray=disabled -Ddvdnav=disabled
+          ninja -C "mpv-${MPV_VERSION}/build"
+          cp -L "mpv-${MPV_VERSION}/build/libmpv.so.2" "$GITHUB_WORKSPACE/libmpv.so.2"
+          strip --strip-unneeded "$GITHUB_WORKSPACE/libmpv.so.2"
+          ls -lh "$GITHUB_WORKSPACE/libmpv.so.2"
+          ldd "$GITHUB_WORKSPACE/libmpv.so.2"
+
+      - name: Smoke test libmpv.so.2 via python-mpv
+        run: |
+          python3 -m pip install --quiet python-mpv
+          python3 - <<'EOF'
+          import ctypes
+          from pathlib import Path
+
+          so = Path("libmpv.so.2").resolve()
+          ctypes.CDLL(str(so))
+
+          import mpv
+          p = mpv.MPV(video=False, ytdl=False)
+          p["user-agent"] = "MuPlayer-SmokeTest/1.0"
+          p.volume = 50
+          p.pause = True
+          _ = p.time_pos
+
+          protocols = set(p.protocol_list or [])
+          demuxers = set(p.demuxer_lavf_list or [])
+          decoders = {d.get("codec") for d in (p.decoder_list or [])}
+
+          assert {"http", "https", "tcp", "tls", "file"} <= protocols, f"Missing protocols: {protocols}"
+          assert {"matroska", "mov", "hls", "mpegts", "aac", "ogg", "mp3", "flac", "wav"} <= demuxers, f"Missing demuxers: {demuxers}"
+          assert {"opus", "aac", "aac_latm", "vorbis", "ac3", "eac3", "mp3", "flac"} <= decoders, f"Missing decoders: {decoders}"
+          p.terminate()
+          print(f"Linux smoke test PASSED! libmpv.so.2 size: {so.stat().st_size / (1024*1024):.2f} MiB")
+          EOF
+
+      - name: Upload Linux assets
         uses: actions/upload-artifact@v4
         with:
           name: linux-assets
           path: libmpv.so.2
 
   bundle-macos:
-    name: Bundle macOS libmpv asset
+    name: Bundle macOS minimal libmpv asset
     runs-on: macos-latest
 
     steps:
-      - name: Install mpv via Homebrew
-        run: brew install mpv
+      - name: Install build tools
+        run: brew install meson ninja pkg-config nasm
 
-      - name: Locate and copy libmpv dylib
-        run: cp "$(brew --prefix mpv)/lib/libmpv.dylib" libmpv.dylib
+      - name: Build minimal audio-only libmpv.dylib
+        run: |
+          set -euo pipefail
+          PREFIX="/tmp/mpv-deps"
+          SRC="/tmp/mpv-src"
+          mkdir -p "$PREFIX" "$SRC"
+          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
+          NPROC=$(sysctl -n hw.ncpu)
 
-      - name: Upload libmpv.dylib
+          cd "$SRC"
+          curl -fsSLO "https://github.com/fribidi/fribidi/releases/download/v${FRIBIDI_VERSION}/fribidi-${FRIBIDI_VERSION}.tar.xz"
+          curl -fsSLO "https://download.savannah.gnu.org/releases/freetype/freetype-${FREETYPE_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/harfbuzz/harfbuzz/releases/download/${HARFBUZZ_VERSION}/harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/libass/libass/releases/download/${LIBASS_VERSION}/libass-${LIBASS_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/haasn/libplacebo/archive/refs/tags/v${LIBPLACEBO_VERSION}.tar.gz"
+          curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          curl -fsSLO "https://github.com/mpv-player/mpv/archive/refs/tags/v${MPV_VERSION}.tar.gz"
+
+          # 1. fribidi (static)
+          tar -xf "fribidi-${FRIBIDI_VERSION}.tar.xz"
+          meson setup "fribidi-${FRIBIDI_VERSION}/build" "fribidi-${FRIBIDI_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Ddocs=false -Dtests=false -Dbin=false
+          ninja -C "fribidi-${FRIBIDI_VERSION}/build" install
+
+          # 2. freetype (static, minimal)
+          tar -xf "freetype-${FREETYPE_VERSION}.tar.xz"
+          meson setup "freetype-${FREETYPE_VERSION}/build" "freetype-${FREETYPE_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Dbzip2=disabled -Dpng=disabled -Dbrotli=disabled -Dzlib=disabled -Dharfbuzz=disabled
+          ninja -C "freetype-${FREETYPE_VERSION}/build" install
+
+          # 3. harfbuzz (static, minimal)
+          tar -xf "harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
+          meson setup "harfbuzz-${HARFBUZZ_VERSION}/build" "harfbuzz-${HARFBUZZ_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Dtests=disabled -Ddocs=disabled -Dbenchmark=disabled \
+            -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=disabled -Dfreetype=enabled
+          ninja -C "harfbuzz-${HARFBUZZ_VERSION}/build" install
+
+          # 4. libass (static, no fontconfig)
+          tar -xf "libass-${LIBASS_VERSION}.tar.xz"
+          (
+            cd "libass-${LIBASS_VERSION}"
+            ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared \
+              --disable-fontconfig --disable-require-system-font-provider --disable-test
+            make -j"$NPROC" install
+          )
+
+          # 5. libplacebo (static, CPU-only minimal)
+          tar -xf "v${LIBPLACEBO_VERSION}.tar.gz"
+          meson setup "libplacebo-${LIBPLACEBO_VERSION}/build" "libplacebo-${LIBPLACEBO_VERSION}" \
+            --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
+            -Dvulkan=disabled -Dopengl=disabled -Dd3d11=disabled \
+            -Dshaderc=disabled -Dglslang=disabled -Dlcms=disabled \
+            -Dxxhash=disabled -Dlibdovi=disabled -Ddemos=false -Dtests=false
+          ninja -C "libplacebo-${LIBPLACEBO_VERSION}/build" install
+
+          # 6. FFmpeg (static, audio-only + YouTube protocols/demuxers/decoders + SecureTransport)
+          tar -xf "ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          (
+            cd "ffmpeg-${FFMPEG_VERSION}"
+            ./configure \
+              --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared --enable-small \
+              --disable-programs --disable-doc --disable-debug \
+              --disable-everything --disable-avdevice --disable-postproc --disable-hwaccels \
+              --disable-iconv --disable-zlib --disable-bzlib --disable-lzma \
+              --enable-avutil --enable-avcodec --enable-avformat \
+              --enable-swresample --enable-avfilter --enable-swscale \
+              --enable-network --enable-securetransport \
+              --enable-protocol=file,http,https,tcp,tls,hls,crypto \
+              --enable-demuxer=matroska,mov,hls,mpegts,aac,ogg,mp3,flac,wav \
+              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp2,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
+              --enable-parser=opus,aac,aac_latm,vorbis,ac3,mpegaudio,flac \
+              --enable-bsf=aac_adtstoasc \
+              --enable-filter=abuffer,abuffersink,aresample,aformat,anull,volume
+            make -j"$NPROC" install
+          )
+
+          # 7. mpv (libmpv.dylib, audio-only, static deps)
+          tar -xf "v${MPV_VERSION}.tar.gz"
+          meson setup "mpv-${MPV_VERSION}/build" "mpv-${MPV_VERSION}" \
+            --prefix="$PREFIX" --buildtype=release --prefer-static \
+            -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
+            -Dcoreaudio=enabled -Daudiounit=enabled \
+            -Diconv=disabled -Dzlib=disabled \
+            -Dcocoa=disabled -Dgl-cocoa=disabled -Dmacos-cocoa-cb=disabled \
+            -Dmacos-media-player=disabled -Dmacos-touchbar=disabled \
+            -Dx11=disabled -Dwayland=disabled -Dgl=disabled -Dvulkan=disabled \
+            -Dsdl2=disabled -Dlua=disabled -Djavascript=disabled -Duchardet=disabled \
+            -Drubberband=disabled -Dzimg=disabled -Dlcms2=disabled \
+            -Dlibarchive=disabled -Dlibbluray=disabled -Ddvdnav=disabled
+          ninja -C "mpv-${MPV_VERSION}/build"
+          cp -L "mpv-${MPV_VERSION}/build/libmpv.dylib" "$GITHUB_WORKSPACE/libmpv.dylib"
+          strip -x "$GITHUB_WORKSPACE/libmpv.dylib"
+          install_name_tool -id "@rpath/libmpv.dylib" "$GITHUB_WORKSPACE/libmpv.dylib"
+          ls -lh "$GITHUB_WORKSPACE/libmpv.dylib"
+          otool -L "$GITHUB_WORKSPACE/libmpv.dylib"
+          if otool -L "$GITHUB_WORKSPACE/libmpv.dylib" | grep -qE '/opt/homebrew|/usr/local'; then
+            echo "ERROR: libmpv.dylib still references Homebrew/local dylibs!"
+            exit 1
+          fi
+
+      - name: Smoke test libmpv.dylib via python-mpv
+        run: |
+          python3 -m pip install --quiet python-mpv
+          python3 - <<'EOF'
+          import ctypes
+          from pathlib import Path
+
+          dylib = Path("libmpv.dylib").resolve()
+          ctypes.CDLL(str(dylib))
+
+          import mpv
+          p = mpv.MPV(video=False, ytdl=False)
+          p["user-agent"] = "MuPlayer-SmokeTest/1.0"
+          p.volume = 50
+          p.pause = True
+          _ = p.time_pos
+
+          protocols = set(p.protocol_list or [])
+          demuxers = set(p.demuxer_lavf_list or [])
+          decoders = {d.get("codec") for d in (p.decoder_list or [])}
+
+          assert {"http", "https", "tcp", "tls", "file"} <= protocols, f"Missing protocols: {protocols}"
+          assert {"matroska", "mov", "hls", "mpegts", "aac", "ogg", "mp3", "flac", "wav"} <= demuxers, f"Missing demuxers: {demuxers}"
+          assert {"opus", "aac", "aac_latm", "vorbis", "ac3", "eac3", "mp3", "flac"} <= decoders, f"Missing decoders: {decoders}"
+          p.terminate()
+          print(f"macOS smoke test PASSED! libmpv.dylib size: {dylib.stat().st_size / (1024*1024):.2f} MiB")
+          EOF
+
+      - name: Upload macOS assets
         uses: actions/upload-artifact@v4
         with:
           name: macos-assets
@@ -142,6 +546,7 @@ jobs:
             echo "Missing expected release assets: ${missing[*]}"
             exit 1
           fi
+          ls -lh "${files[@]}"
           echo "All release assets verified successfully."
 
       - name: Upload release assets
