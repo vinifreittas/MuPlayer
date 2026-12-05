@@ -29,6 +29,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "platformdirs>=4.14.9",
     "packaging>=26.4",
+    "tzdata>=2026.6",
 ]
 
 [project.scripts]
