@@ -28,8 +28,14 @@ jobs:
     steps:
       - name: Download qjs binaries from quickjs-ng latest release
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $release = Invoke-RestMethod "https://api.github.com/repos/quickjs-ng/quickjs/releases/latest"
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            "User-Agent"  = "MuPlayer-CI"
+          }
+          $release = Invoke-RestMethod "https://api.github.com/repos/quickjs-ng/quickjs/releases/latest" -Headers $headers
           $assets = $release.assets
 
           $targets = @(
@@ -205,7 +211,7 @@ jobs:
           ctypes.CDLL(str(dll))
 
           import mpv
-          p = mpv.MPV(video=False, ytdl=False)
+          p = mpv.MPV(video=False)
           p['user-agent'] = 'MuPlayer-SmokeTest/1.0'
           p.volume = 50
           p.pause = True
@@ -393,7 +399,7 @@ jobs:
           ctypes.CDLL(str(so))
 
           import mpv
-          p = mpv.MPV(video=False, ytdl=False)
+          p = mpv.MPV(video=False)
           p["user-agent"] = "MuPlayer-SmokeTest/1.0"
           p.volume = 50
           p.pause = True
@@ -544,7 +550,7 @@ jobs:
             -Dcaca=disabled -Dsixel=disabled -Dx11=disabled -Dxv=disabled -Dwayland=disabled -Ddmabuf-wayland=disabled \
             -Ddrm=disabled -Dgbm=disabled -Dgl=disabled -Dplain-gl=disabled -Degl=disabled -Dvulkan=disabled \
             -Dcocoa=enabled -Dgl-cocoa=disabled -Dmacos-cocoa-cb=disabled \
-            -Dmacos-media-player=disabled -Dmacos-touchbar=disabled -Dswift-build=disabled \
+            -Dmacos-media-player=disabled -Dmacos-touchbar=disabled \
             -Dvideotoolbox-gl=disabled -Dvideotoolbox-pl=disabled -Dios-gl=disabled \
             -Dd3d11=disabled -Ddirect3d=disabled \
             -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled \
@@ -574,7 +580,7 @@ jobs:
           ctypes.CDLL(str(dylib))
 
           import mpv
-          p = mpv.MPV(video=False, ytdl=False)
+          p = mpv.MPV(video=False)
           p["user-agent"] = "MuPlayer-SmokeTest/1.0"
           p.volume = 50
           p.pause = True

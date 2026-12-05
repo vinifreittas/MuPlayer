@@ -91,8 +91,12 @@ class MPVBackend(PlayerBackend):
             _preload_native_lib(lib_path)
         import mpv
 
-        self._player = mpv.MPV(video=False, ytdl=False)
-        logger.debug("MPV backend initialized (ytdl=False for better RAM usage.)")
+        try:
+            self._player = mpv.MPV(video=False, ytdl=False)
+            logger.debug("MPV backend initialized (ytdl=False for better RAM usage.)")
+        except AttributeError:
+            self._player = mpv.MPV(video=False)
+            logger.debug("MPV backend initialized (minimal build without Lua/ytdl_hook.)")
 
     @property
     def volume(self) -> int:
