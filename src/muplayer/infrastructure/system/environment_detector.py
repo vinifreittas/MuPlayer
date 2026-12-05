@@ -5,8 +5,6 @@ import sys
 from ctypes.util import find_library
 from pathlib import Path
 
-import installed_browsers
-
 from muplayer.infrastructure.system.paths import get_bin_dir, get_libs_dir
 
 # Supported JS runtimes by yt-dlp, in preferred detection order.
@@ -87,34 +85,6 @@ def get_terminal_dimensions() -> tuple[int, int]:
     """Returns current terminal dimensions as (columns, lines)."""
     cols, lines = shutil.get_terminal_size()
     return cols, lines
-
-
-def get_default_browser() -> str:
-    """Detects the system's default browser for yt-dlp cookie extraction.
-
-    Falls back to 'firefox' if no known browser is detected.
-    """
-    browser_options = [
-        "brave",
-        "chrome",
-        "chromium",
-        "edge",
-        "firefox",
-        "opera",
-        "safari",
-        "vivaldi",
-        "librewolf",
-        "waterfox",
-        "floorp",
-        "whale",
-    ]
-    raw_browser = installed_browsers.what_is_the_default_browser()
-    if raw_browser:
-        name = str(raw_browser).lower()
-        for option in browser_options:
-            if option in name:
-                return option
-    return "firefox"
 
 
 def detect_js_runtime() -> dict[str, dict] | None:

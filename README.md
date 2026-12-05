@@ -26,7 +26,6 @@ It uses `yt-dlp` for search and stream URL extraction, `mpv` or `vlc` for contin
 | **Audio Engine** | `mpv` *(recommended)* or `vlc` |
 | **JavaScript Runtime** | `quickjs`, `node`, `deno`, or `bun` |
 | **Compatible Terminal** | Color and interactive TTY support |
-| **Web Browser** | Chrome, Firefox, Brave, etc. *(used by yt-dlp for cookie extraction)* |
 
 > 💡 *Run `muplayer setup` to install system dependencies automatically, or `muplayer doctor` to check the environment.*
 

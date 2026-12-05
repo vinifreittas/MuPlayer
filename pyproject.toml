@@ -29,7 +29,6 @@ dependencies = [
     "pydantic>=2.14.4",
     "platformdirs>=4.14.9",
     "packaging>=26.4",
-    "installed-browsers>=0.1.5",
 ]
 
 [project.scripts]

@@ -10,7 +10,6 @@ from muplayer.infrastructure.system import (
     detect_js_runtime,
     get_cache_dir,
     get_data_dir,
-    get_default_browser,
     get_engine_version,
     get_log_dir,
     get_terminal_dimensions,
@@ -120,11 +119,8 @@ def doctor_cmd() -> None:
         js_table.add_row(
             "JavaScript Engine",
             "[red]FAIL[/red]",
-            "No JS runtime (quickjs, node, deno, bun) found on PATH",
+            "No JS runtime (quickjs, node, deno, or bun) found on PATH",
         )
-
-    default_browser = get_default_browser()
-    js_table.add_row("Default Browser", "[green]INFO[/green]", f"Detected browser for cookies: '{default_browser}'")
 
     console.print(js_table)
     console.print()

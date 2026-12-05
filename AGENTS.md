@@ -19,7 +19,7 @@ This document provides architectural context, repository navigation, core contra
 * **TUI Interface:** [Textual](https://textualize.io) (CSS-styled, reactive widgets, views, modals, built-in themes)
 * **CLI Framework:** [Typer](https://typer.tiangolo.com) + [Rich](https://rich.readthedocs.io)
 * **Audio Engine:** `mpv` (`python-mpv`) with fallback to `vlc` (`python-vlc`)
-* **Streaming & Search:** `yt-dlp` (requires system JavaScript runtime: `quickjs`, `node`, `deno`, or `bun`) + browser cookie detection via `installed-browsers`
+* **Streaming & Search:** `yt-dlp` (requires system JavaScript runtime: `quickjs`, `node`, `deno`, or `bun`)
 * **Database & Cache:** `SQLite` via `Tortoise ORM` & `Aerich` migrations | `diskcache` for response caching
 * **Tooling:** `ruff` (linter/formatter), `pytest` / `pytest-asyncio` / `pytest-cov` (testing), `deadcode`
 
@@ -84,7 +84,7 @@ src/muplayer/
 │   │   └── migrations/              # Aerich migration schema files
 │   ├── system/                      # OS adapters & environment helpers
 │   │   ├── engine_installer.py      # System package manager auto-installer (apt, pacman, dnf, brew, choco)
-│   │   ├── environment_detector.py # Audio engine, JS runtime, browser, and terminal detector
+│   │   ├── environment_detector.py # Audio engine, JS runtime, and terminal detector
 │   │   ├── package_updater.py       # Git/uv auto-updater
 │   │   └── paths.py                 # Centralized XDG paths via platformdirs
 │   ├── config_manager.py            # JSON-based ConfigPort implementation (ConfigManager)
@@ -143,7 +143,7 @@ src/muplayer/
 
 1. **Composition Root (`main.py`)**: Entry point defining the Typer CLI app. Validates system environment (audio engines, interactive terminal TTY/color capabilities, JavaScript runtime for `yt-dlp`), wires dependency injection, boots the Textual TUI app, and guarantees safe asynchronous resource teardown in `finally`.
 2. **Audio Subsystem (`infrastructure/audio`)**: `AudioPlayerAdapter` wraps `mpv` (`MPVBackend`) with dynamic fallback to `vlc` (`VLCBackend`). Streams audio URLs in-memory without downloading media files.
-3. **YouTube Media Subsystem (`infrastructure/youtube`)**: `YouTubeMediaProvider` implements `SearchPort` and `MediaPort` using `yt-dlp` and `installed-browsers` (for extracting cookie sessions when available) + JS runtime (`quickjs`, `node`, `deno`, or `bun`). Results are cached by `SearchService` (5 min TTL) and `PlaybackService` (1h TTL).
+3. **YouTube Media Subsystem (`infrastructure/youtube`)**: `YouTubeMediaProvider` implements `SearchPort` and `MediaPort` using `yt-dlp` and a required JS runtime (`quickjs`, `node`, `deno`, or `bun`). Audio URL extraction uses a fast path without JS runtime first and automatically falls back to the JS runtime when needed. Results are cached by `SearchService` (5 min TTL) and `PlaybackService` (1h TTL).
 4. **Database & Persistence (`infrastructure/database`)**: `TortoiseStorageAdapter` manages async `Tortoise ORM` SQLite schema initialization and CRUD for songs (`SongTable`), custom playlists (`PlaylistTable`), track order (`PlaylistSongTable`), and listening history (`HistoryTable`) in `app_data.db`.
 5. **Configuration Subsystem (`infrastructure/config_manager.py`, `application/config_service.py`)**: Manages `config.json` via Pydantic `AppConfig`. Synchronizes volume, active Textual theme (e.g. `rose-pine-moon`, `nord`), search limits, and runtime UI language (`en`, `pt`) via `set_locale()`.
 6. **TUI Application (`interface/tui`)**: `MuPlayer` inherits from `PlaybackMixin`, `SearchMixin`, and `NavigationMixin`. Composed of views (`HomeView`, `DiscoverView`, `SearchView`), modals (`Configurations`, `SelectPlaylistModal`, `TerminalTooSmallScreen`), and widgets (`Header`, `MiniPlayer`, `Sidebar`, `SongList`, `SongItem`). Enforces minimum terminal size (80x24).

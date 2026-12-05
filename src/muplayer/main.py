@@ -76,7 +76,6 @@ def main(
         get_bin_dir,
         get_cache_dir,
         get_data_dir,
-        get_default_browser,
         get_libs_dir,
         get_log_dir,
     )
@@ -113,7 +112,7 @@ def main(
         player_engine = "mpv" if engines.get("mpv") else "vlc"
         lib_path = engines.get(player_engine)
         audio_player = AudioPlayerAdapter(engine=player_engine, lib_path=lib_path)
-        youtube_provider = YouTubeMediaProvider(js_runtime=detect_js_runtime(), browser=get_default_browser())
+        youtube_provider = YouTubeMediaProvider(js_runtime=detect_js_runtime())
 
         app = MuPlayer(
             playback_service=PlaybackService(audio_player, youtube_provider, cache),
