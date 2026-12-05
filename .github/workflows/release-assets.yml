@@ -17,6 +17,7 @@ env:
   HARFBUZZ_VERSION: '10.1.0'
   MPV_VERSION: '0.39.0'
   MBEDTLS_VERSION: '3.6.2'
+  FAST_FLOAT_SHA: '2b2395f9ac836ffca6404424bcc252bff7aa80e4'
 
 jobs:
   bundle-windows:
@@ -58,11 +59,14 @@ jobs:
           msystem: MINGW64
           update: true
           install: >-
+            make
+            diffutils
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-meson
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-pkgconf
             mingw-w64-x86_64-nasm
+            mingw-w64-x86_64-python-jinja
 
       - name: Build minimal audio-only libmpv-2.dll
         shell: msys2 {0}
@@ -71,7 +75,8 @@ jobs:
           PREFIX="/tmp/mpv-deps"
           SRC="/tmp/mpv-src"
           mkdir -p "$PREFIX" "$SRC"
-          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/lib64/pkgconfig"
+          unset PKG_CONFIG_PATH
+          export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
           export PKG_CONFIG="pkgconf --static"
           NPROC=$(nproc)
 
@@ -81,6 +86,7 @@ jobs:
           curl -fsSLO "https://github.com/harfbuzz/harfbuzz/releases/download/${HARFBUZZ_VERSION}/harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/libass/libass/releases/download/${LIBASS_VERSION}/libass-${LIBASS_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/haasn/libplacebo/archive/refs/tags/v${LIBPLACEBO_VERSION}.tar.gz"
+          curl -fsSL -o fast_float.tar.gz "https://github.com/fastfloat/fast_float/archive/${FAST_FLOAT_SHA}.tar.gz"
           curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/mpv-player/mpv/archive/refs/tags/v${MPV_VERSION}.tar.gz"
 
@@ -106,18 +112,20 @@ jobs:
             -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=disabled -Dfreetype=enabled
           ninja -C "harfbuzz-${HARFBUZZ_VERSION}/build" install
 
-          # 4. libass (static, no fontconfig)
+          # 4. libass (static, no fontconfig, no external libiconv DLL)
           tar -xf "libass-${LIBASS_VERSION}.tar.xz"
           (
             cd "libass-${LIBASS_VERSION}"
-            ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
-              --enable-static --disable-shared \
+            ac_cv_header_iconv_h=no ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared --disable-dependency-tracking \
               --disable-fontconfig --disable-require-system-font-provider --disable-test
             make -j"$NPROC" install
           )
 
           # 5. libplacebo (static, CPU-only minimal)
           tar -xf "v${LIBPLACEBO_VERSION}.tar.gz"
+          mkdir -p "libplacebo-${LIBPLACEBO_VERSION}/3rdparty/fast_float"
+          tar -xf fast_float.tar.gz --strip-components=1 -C "libplacebo-${LIBPLACEBO_VERSION}/3rdparty/fast_float"
           meson setup "libplacebo-${LIBPLACEBO_VERSION}/build" "libplacebo-${LIBPLACEBO_VERSION}" \
             --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
             -Dvulkan=disabled -Dopengl=disabled -Dd3d11=disabled \
@@ -131,6 +139,7 @@ jobs:
             cd "ffmpeg-${FFMPEG_VERSION}"
             ./configure \
               --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --pkg-config="pkgconf --static" \
               --enable-static --disable-shared --enable-small \
               --disable-programs --disable-doc --disable-debug \
               --disable-everything --disable-avdevice --disable-postproc --disable-hwaccels \
@@ -138,9 +147,9 @@ jobs:
               --enable-avutil --enable-avcodec --enable-avformat \
               --enable-swresample --enable-avfilter --enable-swscale \
               --enable-network --enable-schannel \
-              --enable-protocol=file,http,https,tcp,tls,hls,crypto \
+              --enable-protocol=file,http,https,httpproxy,tcp,tls,hls,crypto \
               --enable-demuxer=matroska,mov,hls,mpegts,aac,ogg,mp3,flac,wav \
-              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp2,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
+              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp3float,mp2,mp2float,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
               --enable-parser=opus,aac,aac_latm,vorbis,ac3,mpegaudio,flac \
               --enable-bsf=aac_adtstoasc \
               --enable-filter=abuffer,abuffersink,aresample,aformat,anull,volume
@@ -152,24 +161,38 @@ jobs:
           meson setup "mpv-${MPV_VERSION}/build" "mpv-${MPV_VERSION}" \
             --prefix="$PREFIX" --buildtype=release --prefer-static \
             -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
-            -Dwasapi=enabled -Diconv=disabled -Dzlib=disabled \
-            -Dx11=disabled -Dwayland=disabled -Dgl=disabled -Dvulkan=disabled \
-            -Dd3d11=disabled -Degl=disabled -Dgbm=disabled -Ddrm=disabled \
-            -Dsdl2=disabled -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled \
-            -Dlua=disabled -Djavascript=disabled -Duchardet=disabled -Drubberband=disabled \
-            -Dzimg=disabled -Dlcms2=disabled -Dlibarchive=disabled -Dlibbluray=disabled -Ddvdnav=disabled \
-            -Dc_link_args="-static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic" \
-            -Dcpp_link_args="-static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"
+            -Dwasapi=enabled -Daudiounit=disabled -Dcoreaudio=disabled -Davfoundation=disabled \
+            -Dpipewire=disabled -Dpulse=disabled -Dalsa=disabled \
+            -Djack=disabled -Dopenal=disabled -Dopensles=disabled -Doss-audio=disabled -Dsndio=disabled \
+            -Dcdda=disabled -Dcplugins=disabled -Ddvbin=disabled -Ddvdnav=disabled \
+            -Diconv=disabled -Dzlib=disabled -Djavascript=disabled -Djpeg=disabled \
+            -Dlcms2=disabled -Dlibarchive=disabled -Dlibavdevice=disabled -Dlibbluray=disabled \
+            -Dlua=disabled -Drubberband=disabled -Duchardet=disabled -Dvapoursynth=disabled -Dzimg=disabled \
+            -Dsdl2=disabled -Dsdl2-audio=disabled -Dsdl2-video=disabled -Dsdl2-gamepad=disabled \
+            -Dcaca=disabled -Dsixel=disabled -Dx11=disabled -Dxv=disabled -Dwayland=disabled -Ddmabuf-wayland=disabled \
+            -Ddrm=disabled -Dgbm=disabled -Dgl=disabled -Dplain-gl=disabled -Degl=disabled -Dvulkan=disabled \
+            -Dcocoa=disabled -Ddirect3d=disabled -Dd3d11=disabled -Dgl-win32=disabled -Dgl-dxinterop=disabled \
+            -Degl-angle=disabled -Degl-angle-lib=disabled -Degl-angle-win32=disabled \
+            -Dd3d-hwaccel=disabled -Dd3d9-hwaccel=disabled -Dgl-dxinterop-d3d9=disabled \
+            -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled -Dwin32-smtc=disabled \
+            -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled \
+            -Dc_link_args="['-static-libgcc','-static-libstdc++','-Wl,-Bstatic','-lwinpthread','-Wl,-Bdynamic']" \
+            -Dcpp_link_args="['-static-libgcc','-static-libstdc++','-Wl,-Bstatic','-lwinpthread','-Wl,-Bdynamic']"
           ninja -C "mpv-${MPV_VERSION}/build"
           strip --strip-unneeded "mpv-${MPV_VERSION}/build/libmpv-2.dll"
           cp "mpv-${MPV_VERSION}/build/libmpv-2.dll" "$GITHUB_WORKSPACE/libmpv-2.dll"
           ls -lh "$GITHUB_WORKSPACE/libmpv-2.dll"
+          objdump -p "$GITHUB_WORKSPACE/libmpv-2.dll" | grep -i "DLL Name:"
+          if objdump -p "$GITHUB_WORKSPACE/libmpv-2.dll" | grep -qiE 'libwinpthread|libgcc|libstdc\+\+|libiconv|zlib'; then
+            echo "ERROR: libmpv-2.dll still has non-system MSYS2/MinGW DLL dependencies!"
+            exit 1
+          fi
 
       - name: Smoke test libmpv-2.dll via python-mpv (outside MSYS2)
         shell: pwsh
         run: |
           python -m pip install --quiet python-mpv
-          python -c @"
+          @'
           import ctypes, os
           from pathlib import Path
 
@@ -193,7 +216,7 @@ jobs:
           assert {'opus', 'aac', 'aac_latm', 'vorbis', 'ac3', 'eac3', 'mp3', 'flac'} <= decoders, f'Missing decoders: {decoders}'
           p.terminate()
           print(f'Windows smoke test PASSED! libmpv-2.dll size: {dll.stat().st_size / (1024*1024):.2f} MiB')
-          "@
+          '@ | python -
 
       - name: Upload Windows assets
         uses: actions/upload-artifact@v4
@@ -217,6 +240,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             build-essential meson ninja-build pkg-config nasm cmake curl xz-utils \
+            python3-jinja2 python3-venv \
             libasound2-dev libpulse-dev libpipewire-0.3-dev
 
       - name: Build minimal audio-only libmpv.so.2
@@ -235,14 +259,16 @@ jobs:
           curl -fsSLO "https://github.com/harfbuzz/harfbuzz/releases/download/${HARFBUZZ_VERSION}/harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/libass/libass/releases/download/${LIBASS_VERSION}/libass-${LIBASS_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/haasn/libplacebo/archive/refs/tags/v${LIBPLACEBO_VERSION}.tar.gz"
+          curl -fsSL -o fast_float.tar.gz "https://github.com/fastfloat/fast_float/archive/${FAST_FLOAT_SHA}.tar.gz"
           curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/mpv-player/mpv/archive/refs/tags/v${MPV_VERSION}.tar.gz"
 
           # 1. mbedTLS (static + PIC for portable HTTPS without distro OpenSSL coupling)
           tar -xf "mbedtls-${MBEDTLS_VERSION}.tar.bz2"
           cmake -S "mbedtls-${MBEDTLS_VERSION}" -B "mbedtls-${MBEDTLS_VERSION}/build" -G Ninja \
-            -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DMBEDTLS_FATAL_WARNINGS=OFF \
             -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON \
             -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF
           ninja -C "mbedtls-${MBEDTLS_VERSION}/build" install
@@ -274,13 +300,15 @@ jobs:
           (
             cd "libass-${LIBASS_VERSION}"
             CFLAGS="-fPIC" ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
-              --enable-static --disable-shared --with-pic \
+              --enable-static --disable-shared --with-pic --disable-dependency-tracking \
               --disable-fontconfig --disable-require-system-font-provider --disable-test
             make -j"$NPROC" install
           )
 
           # 6. libplacebo (static + PIC, CPU-only minimal)
           tar -xf "v${LIBPLACEBO_VERSION}.tar.gz"
+          mkdir -p "libplacebo-${LIBPLACEBO_VERSION}/3rdparty/fast_float"
+          tar -xf fast_float.tar.gz --strip-components=1 -C "libplacebo-${LIBPLACEBO_VERSION}/3rdparty/fast_float"
           meson setup "libplacebo-${LIBPLACEBO_VERSION}/build" "libplacebo-${LIBPLACEBO_VERSION}" \
             --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
             -Db_staticpic=true -Dvulkan=disabled -Dopengl=disabled -Dd3d11=disabled \
@@ -303,9 +331,9 @@ jobs:
               --enable-avutil --enable-avcodec --enable-avformat \
               --enable-swresample --enable-avfilter --enable-swscale \
               --enable-network \
-              --enable-protocol=file,http,https,tcp,tls,hls,crypto \
+              --enable-protocol=file,http,https,httpproxy,tcp,tls,hls,crypto \
               --enable-demuxer=matroska,mov,hls,mpegts,aac,ogg,mp3,flac,wav \
-              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp2,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
+              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp3float,mp2,mp2float,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
               --enable-parser=opus,aac,aac_latm,vorbis,ac3,mpegaudio,flac \
               --enable-bsf=aac_adtstoasc \
               --enable-filter=abuffer,abuffersink,aresample,aformat,anull,volume
@@ -318,22 +346,38 @@ jobs:
             --prefix="$PREFIX" --buildtype=release --prefer-static \
             -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
             -Dpipewire=enabled -Dpulse=enabled -Dalsa=enabled \
-            -Diconv=disabled -Dzlib=disabled \
-            -Dx11=disabled -Dwayland=disabled -Dgl=disabled -Dvulkan=disabled \
-            -Degl=disabled -Dgbm=disabled -Ddrm=disabled \
-            -Dsdl2=disabled -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled \
-            -Dlua=disabled -Djavascript=disabled -Duchardet=disabled -Drubberband=disabled \
-            -Dzimg=disabled -Dlcms2=disabled -Dlibarchive=disabled -Dlibbluray=disabled -Ddvdnav=disabled
+            -Dwasapi=disabled -Daudiounit=disabled -Dcoreaudio=disabled -Davfoundation=disabled \
+            -Djack=disabled -Dopenal=disabled -Dopensles=disabled -Doss-audio=disabled -Dsndio=disabled \
+            -Dcdda=disabled -Dcplugins=disabled -Ddvbin=disabled -Ddvdnav=disabled \
+            -Diconv=disabled -Dzlib=disabled -Djavascript=disabled -Djpeg=disabled \
+            -Dlcms2=disabled -Dlibarchive=disabled -Dlibavdevice=disabled -Dlibbluray=disabled \
+            -Dlua=disabled -Drubberband=disabled -Duchardet=disabled -Dvapoursynth=disabled -Dzimg=disabled \
+            -Dsdl2=disabled -Dsdl2-audio=disabled -Dsdl2-video=disabled -Dsdl2-gamepad=disabled \
+            -Dcaca=disabled -Dsixel=disabled -Dx11=disabled -Dxv=disabled -Dwayland=disabled -Ddmabuf-wayland=disabled \
+            -Ddrm=disabled -Dgbm=disabled -Dgl=disabled -Dplain-gl=disabled -Degl=disabled -Dvulkan=disabled \
+            -Degl-drm=disabled -Degl-wayland=disabled -Degl-x11=disabled \
+            -Dcocoa=disabled -Ddirect3d=disabled -Dd3d11=disabled \
+            -Dvaapi=disabled -Dvaapi-drm=disabled -Dvaapi-wayland=disabled -Dvaapi-x11=disabled \
+            -Dvdpau=disabled -Dcuda-hwaccel=disabled \
+            -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled
           ninja -C "mpv-${MPV_VERSION}/build"
           cp -L "mpv-${MPV_VERSION}/build/libmpv.so.2" "$GITHUB_WORKSPACE/libmpv.so.2"
           strip --strip-unneeded "$GITHUB_WORKSPACE/libmpv.so.2"
           ls -lh "$GITHUB_WORKSPACE/libmpv.so.2"
           ldd "$GITHUB_WORKSPACE/libmpv.so.2"
+          if ldd "$GITHUB_WORKSPACE/libmpv.so.2" | grep -qE 'libmbed|libass|libav|libplacebo|libharfbuzz|libfreetype|libfribidi'; then
+            echo "ERROR: libmpv.so.2 still links dynamically to bundled deps!"
+            exit 1
+          fi
 
       - name: Smoke test libmpv.so.2 via python-mpv
         run: |
-          python3 -m pip install --quiet python-mpv
-          python3 - <<'EOF'
+          python3 -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --quiet python-mpv
+          mkdir -p /tmp/smoke-lib
+          ln -sf "$GITHUB_WORKSPACE/libmpv.so.2" /tmp/smoke-lib/libmpv.so.2
+          ln -sf "$GITHUB_WORKSPACE/libmpv.so.2" /tmp/smoke-lib/libmpv.so
+          LD_LIBRARY_PATH="/tmp/smoke-lib" /tmp/smoke-venv/bin/python - <<'EOF'
           import ctypes
           from pathlib import Path
 
@@ -370,7 +414,11 @@ jobs:
 
     steps:
       - name: Install build tools
-        run: brew install meson ninja pkg-config nasm
+        run: |
+          brew install pkg-config nasm
+          python3 -m venv /tmp/build-venv
+          /tmp/build-venv/bin/pip install --quiet meson ninja jinja2
+          echo "/tmp/build-venv/bin" >> "$GITHUB_PATH"
 
       - name: Build minimal audio-only libmpv.dylib
         run: |
@@ -378,7 +426,8 @@ jobs:
           PREFIX="/tmp/mpv-deps"
           SRC="/tmp/mpv-src"
           mkdir -p "$PREFIX" "$SRC"
-          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
+          unset PKG_CONFIG_PATH
+          export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
           NPROC=$(sysctl -n hw.ncpu)
 
           cd "$SRC"
@@ -387,6 +436,7 @@ jobs:
           curl -fsSLO "https://github.com/harfbuzz/harfbuzz/releases/download/${HARFBUZZ_VERSION}/harfbuzz-${HARFBUZZ_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/libass/libass/releases/download/${LIBASS_VERSION}/libass-${LIBASS_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/haasn/libplacebo/archive/refs/tags/v${LIBPLACEBO_VERSION}.tar.gz"
+          curl -fsSL -o fast_float.tar.gz "https://github.com/fastfloat/fast_float/archive/${FAST_FLOAT_SHA}.tar.gz"
           curl -fsSLO "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
           curl -fsSLO "https://github.com/mpv-player/mpv/archive/refs/tags/v${MPV_VERSION}.tar.gz"
 
@@ -412,18 +462,20 @@ jobs:
             -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=disabled -Dfreetype=enabled
           ninja -C "harfbuzz-${HARFBUZZ_VERSION}/build" install
 
-          # 4. libass (static, no fontconfig)
+          # 4. libass (static, no fontconfig, no iconv dylib)
           tar -xf "libass-${LIBASS_VERSION}.tar.xz"
           (
             cd "libass-${LIBASS_VERSION}"
-            ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
-              --enable-static --disable-shared \
+            ac_cv_header_iconv_h=no ./configure --prefix="$PREFIX" --libdir="$PREFIX/lib" \
+              --enable-static --disable-shared --disable-dependency-tracking \
               --disable-fontconfig --disable-require-system-font-provider --disable-test
             make -j"$NPROC" install
           )
 
           # 5. libplacebo (static, CPU-only minimal)
           tar -xf "v${LIBPLACEBO_VERSION}.tar.gz"
+          mkdir -p "libplacebo-${LIBPLACEBO_VERSION}/3rdparty/fast_float"
+          tar -xf fast_float.tar.gz --strip-components=1 -C "libplacebo-${LIBPLACEBO_VERSION}/3rdparty/fast_float"
           meson setup "libplacebo-${LIBPLACEBO_VERSION}/build" "libplacebo-${LIBPLACEBO_VERSION}" \
             --prefix="$PREFIX" --libdir=lib --default-library=static --buildtype=release \
             -Dvulkan=disabled -Dopengl=disabled -Dd3d11=disabled \
@@ -444,9 +496,9 @@ jobs:
               --enable-avutil --enable-avcodec --enable-avformat \
               --enable-swresample --enable-avfilter --enable-swscale \
               --enable-network --enable-securetransport \
-              --enable-protocol=file,http,https,tcp,tls,hls,crypto \
+              --enable-protocol=file,http,https,httpproxy,tcp,tls,hls,crypto \
               --enable-demuxer=matroska,mov,hls,mpegts,aac,ogg,mp3,flac,wav \
-              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp2,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
+              --enable-decoder=opus,aac,aac_latm,vorbis,ac3,eac3,mp3,mp3float,mp2,mp2float,flac,alac,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le \
               --enable-parser=opus,aac,aac_latm,vorbis,ac3,mpegaudio,flac \
               --enable-bsf=aac_adtstoasc \
               --enable-filter=abuffer,abuffersink,aresample,aformat,anull,volume
@@ -458,14 +510,22 @@ jobs:
           meson setup "mpv-${MPV_VERSION}/build" "mpv-${MPV_VERSION}" \
             --prefix="$PREFIX" --buildtype=release --prefer-static \
             -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
-            -Dcoreaudio=enabled -Daudiounit=enabled \
-            -Diconv=disabled -Dzlib=disabled \
+            -Dcoreaudio=enabled -Daudiounit=disabled -Davfoundation=disabled \
+            -Dwasapi=disabled -Dpipewire=disabled -Dpulse=disabled -Dalsa=disabled \
+            -Djack=disabled -Dopenal=disabled -Dopensles=disabled -Doss-audio=disabled -Dsndio=disabled \
+            -Dcdda=disabled -Dcplugins=disabled -Ddvbin=disabled -Ddvdnav=disabled \
+            -Diconv=disabled -Dzlib=disabled -Djavascript=disabled -Djpeg=disabled \
+            -Dlcms2=disabled -Dlibarchive=disabled -Dlibavdevice=disabled -Dlibbluray=disabled \
+            -Dlua=disabled -Drubberband=disabled -Duchardet=disabled -Dvapoursynth=disabled -Dzimg=disabled \
+            -Dsdl2=disabled -Dsdl2-audio=disabled -Dsdl2-video=disabled -Dsdl2-gamepad=disabled \
+            -Dcaca=disabled -Dsixel=disabled -Dx11=disabled -Dxv=disabled -Dwayland=disabled -Ddmabuf-wayland=disabled \
+            -Ddrm=disabled -Dgbm=disabled -Dgl=disabled -Dplain-gl=disabled -Degl=disabled -Dvulkan=disabled \
             -Dcocoa=disabled -Dgl-cocoa=disabled -Dmacos-cocoa-cb=disabled \
-            -Dmacos-media-player=disabled -Dmacos-touchbar=disabled \
-            -Dx11=disabled -Dwayland=disabled -Dgl=disabled -Dvulkan=disabled \
-            -Dsdl2=disabled -Dlua=disabled -Djavascript=disabled -Duchardet=disabled \
-            -Drubberband=disabled -Dzimg=disabled -Dlcms2=disabled \
-            -Dlibarchive=disabled -Dlibbluray=disabled -Ddvdnav=disabled
+            -Dmacos-media-player=disabled -Dmacos-touchbar=disabled -Dswift-build=disabled \
+            -Dvideotoolbox-gl=disabled -Dvideotoolbox-pl=disabled -Dios-gl=disabled \
+            -Dd3d11=disabled -Ddirect3d=disabled \
+            -Dvaapi=disabled -Dvdpau=disabled -Dcuda-hwaccel=disabled \
+            -Dshaderc=disabled -Dspirv-cross=disabled -Dhtml-build=disabled -Dmanpage-build=disabled -Dpdf-build=disabled
           ninja -C "mpv-${MPV_VERSION}/build"
           cp -L "mpv-${MPV_VERSION}/build/libmpv.dylib" "$GITHUB_WORKSPACE/libmpv.dylib"
           strip -x "$GITHUB_WORKSPACE/libmpv.dylib"
@@ -479,12 +539,14 @@ jobs:
 
       - name: Smoke test libmpv.dylib via python-mpv
         run: |
-          python3 -m pip install --quiet python-mpv
-          python3 - <<'EOF'
-          import ctypes
+          "$(python3 -c 'import sys; print(sys._base_executable)')" -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --quiet python-mpv
+          DYLD_LIBRARY_PATH="$PWD" /tmp/smoke-venv/bin/python - <<'EOF'
+          import ctypes, os
           from pathlib import Path
 
           dylib = Path("libmpv.dylib").resolve()
+          os.environ["DYLD_LIBRARY_PATH"] = str(dylib.parent) + os.pathsep + os.environ.get("DYLD_LIBRARY_PATH", "")
           ctypes.CDLL(str(dylib))
 
           import mpv
