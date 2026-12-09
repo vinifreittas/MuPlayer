@@ -1,12 +1,14 @@
 from unittest.mock import patch
 
+from typer.testing import CliRunner
+
 from muplayer.infrastructure.system import (
     check_engines,
     detect_js_runtime,
     get_bin_dir,
     get_libs_dir,
-    install_defaults,
 )
+from muplayer.main import cli
 
 
 def test_paths_resolution():
@@ -49,11 +51,9 @@ def test_environment_detector_local_binaries(tmp_path):
         assert runtime["quickjs"]["path"] == str(fake_qjs)
 
 
-def test_install_defaults_calls_download():
-    """Validates that install_defaults calls download_github_asset with correct OS/arch keywords."""
-    with patch("muplayer.infrastructure.system.engine_installer.download_github_asset") as mock_dl:
-        mock_dl.return_value = (True, "ok")
-        results = install_defaults()
-        assert len(results) >= 1
-        first_call_keyword = mock_dl.call_args_list[0][0][0]
-        assert "qjs-" in first_call_keyword
+def test_setup_command_removed():
+    """Validates that the legacy 'setup' subcommand is no longer registered."""
+    runner = CliRunner()
+    result = runner.invoke(cli, ["--help"])
+    assert result.exit_code == 0
+    assert "setup" not in result.output
