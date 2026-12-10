@@ -77,3 +77,6 @@ coverage.xml
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Local planning & spec scratch docs
+docs/superpowers/

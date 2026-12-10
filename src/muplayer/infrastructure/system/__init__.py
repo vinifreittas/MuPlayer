@@ -1,7 +1,3 @@
-from muplayer.infrastructure.system.engine_installer import (
-    get_detected_os,
-    install_defaults,
-)
 from muplayer.infrastructure.system.environment_detector import (
     check_engines,
     check_terminal_support,
@@ -31,13 +27,11 @@ __all__ = [
     "get_bin_dir",
     "get_cache_dir",
     "get_data_dir",
-    "get_detected_os",
     "get_engine_version",
     "get_libs_dir",
     "get_log_dir",
     "get_terminal_dimensions",
     "get_version",
-    "install_defaults",
     "is_running_in_venv",
     "perform_update",
 ]

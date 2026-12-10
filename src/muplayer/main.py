@@ -26,7 +26,9 @@ def _validate_environment(engines: dict, check_terminal, detect_js) -> None:
         _fail(
             "Neither 'mpv' nor 'vlc' library was found on your system.\n"
             "MuPlayer needs one of these engines to play music.\n\n"
-            "Please run: muplayer setup"
+            "Run the installer to set up dependencies:\n"
+            "  Linux/macOS: curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | bash\n"
+            "  Windows:     irm https://vinifreittas.github.io/MuPlayer/install.ps1 | iex"
         )
 
     is_terminal_ok, terminal_error = check_terminal()

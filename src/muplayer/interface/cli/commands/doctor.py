@@ -148,9 +148,14 @@ def doctor_cmd() -> None:
     else:
         console.print("[bold red]✗ System configuration issue detected:[/bold red]")
         if not has_engine:
-            console.print("  - Missing audio engine ('mpv' or 'vlc'). Run: [cyan]muplayer setup[/cyan]")
+            console.print(
+                "  - Missing audio engine ('mpv' or 'vlc'). Re-run the MuPlayer installer or install mpv/vlc."
+            )
         if not has_js:
-            console.print("  - Missing JavaScript runtime ('quickjs', 'node', 'deno', or 'bun'). Please install one.")
+            console.print(
+                "  - Missing JavaScript runtime ('quickjs', 'node', 'deno', or 'bun'). "
+                "Re-run the MuPlayer installer or install one."
+            )
         if not is_term_ok:
             console.print(f"  - Terminal issue: {term_err}")
         console.print()

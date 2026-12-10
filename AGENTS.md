@@ -10,7 +10,7 @@ This document provides architectural context, repository navigation, core contra
 
 ### Core Product Scope & Principles
 * **Primary Scope:** Pure YouTube streaming via `yt-dlp` (search, stream URL extraction, public playlist URL import).
-* **CLI vs TUI Boundary:** The CLI (Typer) is strictly for diagnostics, setup, and package maintenance (`setup`, `doctor`, `log`, `update`, `version`). The listening, queueing, and media playback UX is 100% contained inside the Textual TUI.
+* **CLI vs TUI Boundary:** The CLI (Typer) is strictly for diagnostics and package maintenance (`doctor`, `log`, `update`, `version`). The listening, queueing, and media playback UX is 100% contained inside the Textual TUI.
 * **Local Library Scope:** SQLite persistence (Tortoise ORM) for user custom playlists, saved/favorite tracks, and play history.
 * **Caching & Memory Policy:** Fast disk cache (`~/.cache/MuPlayer/`) for search queries (5 min TTL) and stream URLs (1h TTL). Audio is streamed in-memory via MPV/VLC without downloading local audio files.
 
@@ -83,8 +83,7 @@ src/muplayer/
 │   │   ├── tables.py                # ORM models (SongTable, PlaylistTable, PlaylistSongTable, HistoryTable)
 │   │   └── migrations/              # Aerich migration schema files
 │   ├── system/                      # OS adapters & environment helpers
-│   │   ├── engine_installer.py      # System package manager auto-installer (apt, pacman, dnf, brew, choco)
-│   │   ├── environment_detector.py # Audio engine, JS runtime, and terminal detector
+│   │   ├── environment_detector.py  # Audio engine, JS runtime, and terminal detector
 │   │   ├── package_updater.py       # Git/uv auto-updater
 │   │   └── paths.py                 # Centralized XDG paths via platformdirs
 │   ├── config_manager.py            # JSON-based ConfigPort implementation (ConfigManager)
@@ -93,7 +92,7 @@ src/muplayer/
 │   └── youtube.py                   # YouTubeMediaProvider (yt-dlp wrapper for search & audio extraction)
 └── interface/                       # Presentation layer
     ├── cli/                         # Typer CLI framework
-    │   └── commands/                # Subcommands: doctor, log, setup, update, version
+    │   └── commands/                # Subcommands: doctor, log, update, version
     └── tui/                         # Textual TUI interface
         ├── app.py                   # MuPlayer main Textual App class & layout composition
         ├── helpers.py               # Time & formatting utilities
@@ -147,7 +146,7 @@ src/muplayer/
 4. **Database & Persistence (`infrastructure/database`)**: `TortoiseStorageAdapter` manages async `Tortoise ORM` SQLite schema initialization and CRUD for songs (`SongTable`), custom playlists (`PlaylistTable`), track order (`PlaylistSongTable`), and listening history (`HistoryTable`) in `app_data.db`.
 5. **Configuration Subsystem (`infrastructure/config_manager.py`, `application/config_service.py`)**: Manages `config.json` via Pydantic `AppConfig`. Synchronizes volume, active Textual theme (e.g. `rose-pine-moon`, `nord`), search limits, and runtime UI language (`en`, `pt`) via `set_locale()`.
 6. **TUI Application (`interface/tui`)**: `MuPlayer` inherits from `PlaybackMixin`, `SearchMixin`, and `NavigationMixin`. Composed of views (`HomeView`, `DiscoverView`, `SearchView`), modals (`Configurations`, `SelectPlaylistModal`, `TerminalTooSmallScreen`), and widgets (`Header`, `MiniPlayer`, `Sidebar`, `SongList`, `SongItem`). Enforces minimum terminal size (80x24).
-7. **System & Environment (`infrastructure/system`)**: Detects engine shared libraries (`libmpv`/`libvlc`), interactive TTY/ANSI terminal capabilities, resolves XDG paths via `platformdirs`, performs package updates, and auto-installs missing packages using system package managers (`apt`, `pacman`, `dnf`, `brew`, `choco`, `scoop`).
+7. **System & Environment (`infrastructure/system`)**: Detects engine shared libraries (`libmpv`/`libvlc`), interactive TTY/ANSI terminal capabilities, resolves XDG paths via `platformdirs`, and performs package updates via `uv`. Onboarding installation is handled externally by `scripts/install.sh` and `scripts/install.ps1`.
 
 ---
 
@@ -164,22 +163,24 @@ uv run muplayer
 
 # Run CLI subcommands
 uv run muplayer doctor
-uv run muplayer setup
 uv run muplayer log
 uv run muplayer update
 uv run muplayer version
 
-# Run linter and auto-fix code style
-uv run ruff check --fix src/
+# Run linter and auto-fix code style (includes SAST S & complexity C90)
+uv run ruff check --fix src/ tests/
 
 # Format code
-uv run ruff format src/
+uv run ruff format src/ tests/
+
+# Run static type checker
+uv run basedpyright --level error
 
 # Run test suite
 uv run pytest
 
-# Detect dead code
-uv run deadcode src
+# Audit dependencies
+uv run pip-audit --ignore-vuln PYSEC-2026-2447
 ```
 
 ---
@@ -193,3 +194,11 @@ uv run deadcode src
 * **Add TUI Mixin / Keybinding:** Add logic in `src/muplayer/interface/tui/mixins/` and bind the shortcut in `MuPlayer.BINDINGS` (`src/muplayer/interface/tui/app.py`).
 * **Add Application Service / Port:** Define port protocol in `src/muplayer/application/ports/` and implement the use case service in `src/muplayer/application/`.
 * **Add Infrastructure Module:** Create `src/muplayer/infrastructure/new_module/` with an `__init__.py` exporting public symbols.
+
+---
+
+## 🔄 8. Spec-Driven Development (SDD) Workflow
+
+All work follows **GitHub Flow** and the **Human-at-the-Edges** workflow documented in [WORKFLOW.md](file:///home/vinicius/Projects/MuPlayer/WORKFLOW.md).
+* Issues enter as `needs-improvement` and are groomed into `ready-for-agents` or `ready-for-humans`.
+* Autonomous agents use `.agents/skills/sdd-autonomous-implementer/SKILL.md`; interactive grooming uses `.agents/skills/sdd-grooming-triage/SKILL.md`.

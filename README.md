@@ -17,59 +17,42 @@ It uses `yt-dlp` for search and stream URL extraction, `mpv` or `vlc` for contin
 
 ---
 
-## 📋 System Requirements
+## 🚀 Quick Installation (Plug-and-Play)
 
-### System Dependencies
+Run the one-line installer for your operating system. It automatically installs `uv` (if needed), installs MuPlayer, and downloads any missing audio/JS dependencies (`libmpv` and `qjs`) into user-local directories without requiring `sudo` or admin privileges.
 
-| Dependency | Options |
-| :--- | :--- |
-| **Audio Engine** | `mpv` *(recommended)* or `vlc` |
-| **JavaScript Runtime** | `quickjs`, `node`, `deno`, or `bun` |
-| **Compatible Terminal** | Color and interactive TTY support |
+### Linux & macOS
 
-> 💡 *Run `muplayer setup` to install system dependencies automatically, or `muplayer doctor` to check the environment.*
+```bash
+curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | bash
+```
 
-### Python Dependencies
+### Windows (PowerShell)
 
-Python `>= 3.12` and the [uv](https://docs.astral.sh/uv/) package manager must be installed. All Python libraries are managed automatically by `uv`.
+```powershell
+irm https://vinifreittas.github.io/MuPlayer/install.ps1 | iex
+```
 
----
+### Start the Player
 
-## 🚀 Installation and Usage with `uv`
+After installation completes, start the TUI player:
 
-**MuPlayer** is designed to be managed and run exclusively with `uv`.
+```bash
+muplayer
+```
 
-### 1. Installation (Global Tool)
+<details>
+<summary>Manual Installation with <code>uv</code></summary>
 
-Install MuPlayer as a global terminal tool with `uv tool`:
+Requires Python `>= 3.12` and [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv tool install git+https://github.com/vinifreittas/MuPlayer.git
 ```
 
-### 2. Initial Setup (Interactive Assistant)
+*(You will also need `mpv` or `vlc` and a JS runtime such as `quickjs`, `node`, `deno`, or `bun` available on your system.)*
 
-Run the diagnostic assistant to check and guide the installation of system dependencies:
-
-```bash
-# If installed via uv tool:
-muplayer setup
-
-# In a local development environment (repository clone):
-uv run muplayer setup
-```
-
-### 3. Start the Player
-
-After the initial setup, start the TUI player:
-
-```bash
-# If installed via uv tool:
-muplayer
-
-# In local development:
-uv run muplayer
-```
+</details>
 
 ---
 
@@ -94,7 +77,6 @@ MuPlayer provides a complete set of Typer commands (available through `muplayer 
 | Command | Description |
 | :--- | :--- |
 | `muplayer` | Starts the player's main TUI. |
-| `muplayer setup` | Runs the interactive assistant for installing audio engines and system dependencies. |
 | `muplayer doctor` | Displays a complete system diagnosis (terminal, audio engines, JS runtime, and XDG directories). |
 | `muplayer log [index]` | Displays saved system logs (`-d`/`--debug` includes debug records, `<index>` selects older logs). |
 | `muplayer update` | Checks for and installs the latest MuPlayer version from the repository. |
@@ -119,3 +101,17 @@ MuPlayer data is stored in standard operating system directories managed by `pla
 * **[mpv](https://mpv.io) / [VLC](https://www.videolan.org):** High-fidelity audio playback engines.
 * **[Tortoise ORM](https://tortoise.github.io) & [SQLite](https://www.sqlite.org):** Asynchronous persistence for the local library and playlists.
 * **[Typer](https://typer.tiangolo.com) & [Rich](https://rich.readthedocs.io):** Command-line interface (CLI) framework and report formatting.
+
+---
+
+## 👨‍💻 Development
+
+Clone the repository and run the setup script (`uv sync`, `pre-commit`, and local `libmpv`/`qjs`):
+
+```bash
+git clone https://github.com/vinifreittas/MuPlayer.git
+cd MuPlayer
+./scripts/dev-setup.sh   # Windows (PowerShell): .\scripts\dev-setup.ps1
+```
+
+Run from source with `uv run muplayer` or run tests with `uv run pytest`. See [AGENTS.md](AGENTS.md) for architecture and full development commands.
