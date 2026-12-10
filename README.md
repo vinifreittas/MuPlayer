@@ -17,42 +17,40 @@ It uses `yt-dlp` for search and stream URL extraction, `mpv` or `vlc` for contin
 
 ---
 
-## 🚀 Quick Installation (Plug-and-Play)
+## Quick start
 
-Run the one-line installer for your operating system. It automatically installs `uv` (if needed), installs MuPlayer, and downloads any missing audio/JS dependencies (`libmpv` and `qjs`) into user-local directories without requiring `sudo` or admin privileges.
-
-### Linux & macOS
+A few options to get `muplayer` installed on your machine:
 
 ```bash
-curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | bash
-```
+# curl
+curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | sh
 
-### Windows (PowerShell)
-
-```powershell
+# powershell
 irm https://vinifreittas.github.io/MuPlayer/install.ps1 | iex
 ```
 
-### Start the Player
+- Visit https://llama.app and follow the instructions
+- Run with Docker - see our [Docker documentation](docs/docker.md)
+- Build from source by cloning this repository - check out [our build guide](docs/build.md)
 
-After installation completes, start the TUI player:
+Once installed:
 
-```bash
+```sh
+# Starts the player's main TUI.
 muplayer
+
+# Displays a complete system diagnosis (terminal, audio engines, JS runtime, and XDG directories).
+muplayer doctor
+
+# Displays saved system logs (`-d`/`--debug` includes debug records, `<index>` selects older logs).
+muplayer log [index]
+
+# Checks for and installs the latest MuPlayer version from the repository.
+muplayer update
+
+# Displays the current application version.
+muplayer version
 ```
-
-<details>
-<summary>Manual Installation with <code>uv</code></summary>
-
-Requires Python `>= 3.12` and [uv](https://docs.astral.sh/uv/):
-
-```bash
-uv tool install git+https://github.com/vinifreittas/MuPlayer.git
-```
-
-*(You will also need `mpv` or `vlc` and a JS runtime such as `quickjs`, `node`, `deno`, or `bun` available on your system.)*
-
-</details>
 
 ---
 
@@ -67,20 +65,6 @@ uv tool install git+https://github.com/vinifreittas/MuPlayer.git
 | `r` | Repeat | Toggle repeat mode |
 | `a` | Add to Playlist | Open modal to add current track to a playlist |
 | `esc` | Close / Dismiss | Close open modal or dialog |
-
----
-
-## 🛠️ CLI Commands
-
-MuPlayer provides a complete set of Typer commands (available through `muplayer <command>` or `uv run muplayer <command>`):
-
-| Command | Description |
-| :--- | :--- |
-| `muplayer` | Starts the player's main TUI. |
-| `muplayer doctor` | Displays a complete system diagnosis (terminal, audio engines, JS runtime, and XDG directories). |
-| `muplayer log [index]` | Displays saved system logs (`-d`/`--debug` includes debug records, `<index>` selects older logs). |
-| `muplayer update` | Checks for and installs the latest MuPlayer version from the repository. |
-| `muplayer version` | Displays the current application version. |
 
 ---
 
