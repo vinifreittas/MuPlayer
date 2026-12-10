@@ -6,6 +6,10 @@ from muplayer.infrastructure.system.environment_detector import (
     get_terminal_dimensions,
     get_version,
 )
+from muplayer.infrastructure.system.package_uninstaller import (
+    get_uninstall_targets,
+    perform_uninstall,
+)
 from muplayer.infrastructure.system.package_updater import (
     check_for_updates,
     is_running_in_venv,
@@ -31,7 +35,9 @@ __all__ = [
     "get_libs_dir",
     "get_log_dir",
     "get_terminal_dimensions",
+    "get_uninstall_targets",
     "get_version",
     "is_running_in_venv",
+    "perform_uninstall",
     "perform_update",
 ]

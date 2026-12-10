@@ -25,26 +25,31 @@ def _ensure_dir(path: Path) -> Path:
     return path
 
 
-def get_data_dir() -> Path:
+def get_data_dir(*, create: bool = True) -> Path:
     """Returns the platform-appropriate directory for persistent app data (DB, config)."""
-    return _ensure_dir(Path(user_data_dir(APP_NAME, APP_AUTHOR)))
+    path = Path(user_data_dir(APP_NAME, APP_AUTHOR))
+    return _ensure_dir(path) if create else path
 
 
-def get_log_dir() -> Path:
+def get_log_dir(*, create: bool = True) -> Path:
     """Returns the platform-appropriate directory for application log files."""
-    return _ensure_dir(Path(user_log_dir(APP_NAME, APP_AUTHOR)))
+    path = Path(user_log_dir(APP_NAME, APP_AUTHOR))
+    return _ensure_dir(path) if create else path
 
 
-def get_cache_dir() -> Path:
+def get_cache_dir(*, create: bool = True) -> Path:
     """Returns the platform-appropriate directory for disk cache storage."""
-    return _ensure_dir(Path(user_cache_dir(APP_NAME, APP_AUTHOR)))
+    path = Path(user_cache_dir(APP_NAME, APP_AUTHOR))
+    return _ensure_dir(path) if create else path
 
 
-def get_bin_dir() -> Path:
+def get_bin_dir(*, create: bool = True) -> Path:
     """Returns the platform-appropriate directory for user executable binaries."""
-    return _ensure_dir(get_data_dir() / "bin")
+    path = get_data_dir(create=create) / "bin"
+    return _ensure_dir(path) if create else path
 
 
-def get_libs_dir() -> Path:
+def get_libs_dir(*, create: bool = True) -> Path:
     """Returns the platform-appropriate directory for user shared libraries."""
-    return _ensure_dir(get_data_dir() / "libs")
+    path = get_data_dir(create=create) / "libs"
+    return _ensure_dir(path) if create else path
