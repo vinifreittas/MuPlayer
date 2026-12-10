@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feat/plug-and-play-installer
     paths:
       - "scripts/**"
       - ".github/workflows/pages.yml"
