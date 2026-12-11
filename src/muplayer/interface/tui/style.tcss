@@ -6,6 +6,10 @@ Screen {
     layout: vertical;
 }
 
+Screen > ContentSwitcher {
+    height: 1fr;
+}
+
 #dashboard-view,
 #main {
     layout: horizontal;

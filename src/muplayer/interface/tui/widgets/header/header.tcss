@@ -43,3 +43,8 @@ Header #settings-btn {
 Header #settings-btn:hover {
     color: $text;
 }
+
+Header #settings-btn:focus {
+    color: $accent;
+    text-style: bold;
+}

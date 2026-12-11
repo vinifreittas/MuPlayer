@@ -66,6 +66,10 @@ class MiniPlayer(Horizontal):
                 yield Button("🔁", id="repeat-btn", classes="icon-btn")
                 yield Button("🔀", id="shuffle-btn", classes="icon-btn")
 
+    def on_mount(self) -> None:
+        for btn in self.query(Button):
+            btn.can_focus = False
+
     def update_translations(self) -> None:
         """Update fallback track title when language changes if no song is playing."""
         if self.current_song is None:

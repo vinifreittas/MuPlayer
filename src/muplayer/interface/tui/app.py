@@ -4,10 +4,11 @@ from typing import Any, ClassVar
 
 from textual import events
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.css.query import NoMatches
 from textual.reactive import reactive
-from textual.widgets import ContentSwitcher
+from textual.widgets import ContentSwitcher, Footer, ListView
 
 from muplayer.application.config_service import ConfigService
 from muplayer.application.library_service import LibraryService
@@ -30,14 +31,19 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
     MIN_TERMINAL_COLS: ClassVar[int] = 80
     MIN_TERMINAL_ROWS: ClassVar[int] = 24
     BINDINGS: ClassVar = [
-        ("space", "toggle_play", "Play/Pause"),
-        ("ctrl+up", "volume_up", "Volume +"),
-        ("ctrl+down", "volume_down", "Volume -"),
-        ("ctrl+right", "next_track", "Next Track"),
-        ("ctrl+left", "prev_track", "Prev Track"),
-        ("s", "toggle_shuffle", "Shuffle"),
-        ("r", "toggle_repeat", "Repeat"),
-        ("a", "add_to_playlist", "Add Song"),
+        Binding("space", "toggle_play", "Play/Pause"),
+        Binding("ctrl+up", "volume_up", "Vol +", show=False),
+        Binding("ctrl+down", "volume_down", "Vol -", show=False),
+        Binding("ctrl+right", "next_track", "Next", show=False),
+        Binding("ctrl+left", "prev_track", "Prev", show=False),
+        Binding("ctrl+s", "toggle_shuffle", "Shuffle", show=False),
+        Binding("ctrl+r", "toggle_repeat", "Repeat", show=False),
+        Binding("ctrl+a", "add_to_playlist", "Add Song"),
+        Binding("ctrl+f", "focus_search", "Search"),
+        Binding("ctrl+h", "go_home", "Home", show=False),
+        Binding("f1", "show_help", "Help"),
+        Binding("f2", "open_settings", "Settings", show=False),
+        Binding("escape", "back_from_search", "Back", show=False),
     ]
 
     # Reactive state variables for UI bindings
@@ -75,6 +81,7 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
                     yield SongList(id="song-list-view")
             yield SearchView(id="search-view")
         yield MiniPlayer()
+        yield Footer()
 
     async def on_mount(self) -> None:
         """Handles asynchronous application initialization and resource wiring."""
@@ -95,6 +102,11 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
 
         self.update_timer = self.set_interval(1.0, self._update_playback_progress, pause=True)
         self._check_terminal_size(self.size.width, self.size.height)
+
+    def on_descendant_focus(self, event: events.DescendantFocus) -> None:
+        """Auto-highlight the first item when tabbing into a non-empty ListView."""
+        if isinstance(event.widget, ListView) and event.widget.index is None and len(event.widget.children) > 0:
+            event.widget.index = 0
 
     def on_resize(self, event: events.Resize) -> None:
         """Handles terminal window resize events to enforce minimum dimensions."""

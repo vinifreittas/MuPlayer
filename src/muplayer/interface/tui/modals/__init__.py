@@ -1,6 +1,7 @@
 from .configurations import Configurations
 from .confirm_modal import ConfirmModal
+from .help_modal import HelpModal
 from .select_playlist import SelectPlaylistModal
 from .terminal_too_small import TerminalTooSmallScreen
 
-__all__ = ["Configurations", "ConfirmModal", "SelectPlaylistModal", "TerminalTooSmallScreen"]
+__all__ = ["Configurations", "ConfirmModal", "HelpModal", "SelectPlaylistModal", "TerminalTooSmallScreen"]

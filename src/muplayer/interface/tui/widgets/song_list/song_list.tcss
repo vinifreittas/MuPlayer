@@ -23,8 +23,7 @@ SongList .view-title {
     content-align: left middle;
 }
 
-SongList Button#play-all-btn,
-SongList Button#play-all-btn:focus {
+SongList Button#play-all-btn {
     min-width: 15;
     height: 3;
     background: $primary;
@@ -35,14 +34,16 @@ SongList Button#play-all-btn:focus {
     border-bottom: none;
 }
 
-SongList Button#play-all-btn:hover {
+SongList Button#play-all-btn:hover,
+SongList Button#play-all-btn:focus {
     background: $primary-lighten-1;
+    color: $background;
+    text-style: bold;
     border-top: none;
     border-bottom: none;
 }
 
-SongList Button#delete-playlist-btn,
-SongList Button#delete-playlist-btn:focus {
+SongList Button#delete-playlist-btn {
     min-width: 13;
     height: 3;
     margin-right: 1;
@@ -54,8 +55,11 @@ SongList Button#delete-playlist-btn:focus {
     border-bottom: none;
 }
 
-SongList Button#delete-playlist-btn:hover {
+SongList Button#delete-playlist-btn:hover,
+SongList Button#delete-playlist-btn:focus {
     background: $error-lighten-1;
+    color: $background;
+    text-style: bold;
     border-top: none;
     border-bottom: none;
 }
@@ -80,7 +84,11 @@ SongList ListView > SongItem.-hover {
     background: $surface-lighten-1;
 }
 
-SongList ListView > SongItem.-highlight,
+SongList ListView > SongItem.-highlight {
+    background: $surface-lighten-1;
+}
+
 SongList ListView:focus > SongItem.-highlight {
     background: $surface-lighten-2;
+    text-style: bold;
 }

@@ -18,6 +18,11 @@ Sidebar ListView {
     padding: 0 1;
     background: transparent;
     border: none;
+    border-left: tall transparent;
+}
+
+Sidebar ListView:focus {
+    border-left: tall $accent;
 }
 
 Sidebar ListItem {
@@ -32,9 +37,13 @@ Sidebar ListItem:hover {
     color: $text;
 }
 
-Sidebar ListView > ListItem.-highlight,
-Sidebar ListView:focus > ListItem.-highlight {
+Sidebar ListView > ListItem.-highlight {
     background: $surface-lighten-1;
+    color: $text-muted;
+}
+
+Sidebar ListView:focus > ListItem.-highlight {
+    background: $surface-lighten-2;
     color: $text;
     text-style: bold;
 }
