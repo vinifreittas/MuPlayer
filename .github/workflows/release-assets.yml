@@ -222,7 +222,7 @@ jobs:
           p.terminate()
           print(f'Windows smoke test PASSED! libmpv-2.dll size: {dll.stat().st_size / (1024*1024):.2f} MiB')
           '@ | python -
-          cp "$GITHUB_WORKSPACE/libmpv-2.dll" "$GITHUB_WORKSPACE/libmpv-windows-x86_64.dll"
+          Copy-Item "$env:GITHUB_WORKSPACE\libmpv-2.dll" "$env:GITHUB_WORKSPACE\libmpv-windows-x86_64.dll"
 
       - name: Upload Windows assets
         uses: actions/upload-artifact@v4
@@ -255,7 +255,7 @@ jobs:
           sudo apt-get install -y \
             build-essential pkg-config nasm cmake curl xz-utils \
             python3-venv \
-            libasound2-dev libpulse-dev libpipewire-0.3-dev
+            libasound2-dev libpulse-dev
           python3 -m venv /tmp/build-venv
           /tmp/build-venv/bin/pip install --quiet meson ninja jinja2
           echo "/tmp/build-venv/bin" >> "$GITHUB_PATH"
@@ -266,7 +266,7 @@ jobs:
           PREFIX="/tmp/mpv-deps"
           SRC="/tmp/mpv-src"
           mkdir -p "$PREFIX" "$SRC"
-          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/lib/x86_64-linux-gnu/pkgconfig"
+          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)/pkgconfig"
           NPROC=$(nproc)
 
           cd "$SRC"
@@ -365,7 +365,7 @@ jobs:
           meson setup "mpv-${MPV_VERSION}/build" "mpv-${MPV_VERSION}" \
             --prefix="$PREFIX" --buildtype=release --prefer-static \
             -Dlibmpv=true -Dcplayer=false -Dbuild-date=false \
-            -Dpipewire=enabled -Dpulse=enabled -Dalsa=enabled \
+            -Dpipewire=disabled -Dpulse=enabled -Dalsa=enabled \
             -Dwasapi=disabled -Daudiounit=disabled -Dcoreaudio=disabled -Davfoundation=disabled \
             -Djack=disabled -Dopenal=disabled -Dopensles=disabled -Doss-audio=disabled -Dsndio=disabled \
             -Dcdda=disabled -Dcplugins=disabled -Ddvbin=disabled -Ddvdnav=disabled \
