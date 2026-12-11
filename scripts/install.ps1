@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Alias("y")]
     [switch]$Yes,
@@ -41,23 +41,30 @@ if ($Arch -ne "AMD64") {
 $DataDir = Join-Path $env:LOCALAPPDATA "vinifreittas\MuPlayer"
 $BinDir  = Join-Path $DataDir "bin"
 $LibsDir = Join-Path $DataDir "libs"
-$LibMpvName = "libmpv-2.dll"
-$QjsAsset   = "qjs-windows-x86_64.exe"
+$LibMpvName  = "libmpv-2.dll"
+$LibMpvAsset = "libmpv-windows-x86_64.dll"
+$QjsAsset    = "qjs-windows-x86_64.exe"
 
-# 2. Detect existing dependencies
+function Install-Asset($AssetName, $DestPath) {
+    $TempFile = [System.IO.Path]::GetTempFileName()
+    try {
+        Invoke-WebRequest -Uri "$ReleaseBaseUrl/$AssetName" -OutFile $TempFile -UseBasicParsing
+        if ((Get-Item $TempFile).Length -le 0) {
+            Write-Fail "Downloaded empty asset for $AssetName."
+        }
+        Move-Item -Force -Path $TempFile -Destination $DestPath
+    } finally {
+        if (Test-Path $TempFile) { Remove-Item -Force $TempFile -ErrorAction SilentlyContinue }
+    }
+}
+
+# 2. Detect existing dependencies (repo-managed only)
 $UvLocalBin = Join-Path $env:USERPROFILE ".local\bin\uv.exe"
 $UvCargoBin = Join-Path $env:USERPROFILE ".cargo\bin\uv.exe"
 $HasUv = [bool](Get-Command uv -ErrorAction SilentlyContinue) -or (Test-Path $UvLocalBin) -or (Test-Path $UvCargoBin)
 
-$HasAudio = (Test-Path (Join-Path $LibsDir $LibMpvName)) -or
-            [bool](Get-Command mpv -ErrorAction SilentlyContinue) -or
-            [bool](Get-Command vlc -ErrorAction SilentlyContinue)
-
-$HasJs = (Test-Path (Join-Path $BinDir "qjs.exe")) -or
-         [bool](Get-Command qjs  -ErrorAction SilentlyContinue) -or
-         [bool](Get-Command node -ErrorAction SilentlyContinue) -or
-         [bool](Get-Command deno -ErrorAction SilentlyContinue) -or
-         [bool](Get-Command bun  -ErrorAction SilentlyContinue)
+$HasAudio = Test-Path (Join-Path $LibsDir $LibMpvName)
+$HasJs    = Test-Path (Join-Path $BinDir "qjs.exe")
 
 # 3. Display installation plan
 Write-Host ""
@@ -74,15 +81,15 @@ if ($HasUv) {
 }
 
 if ($HasAudio) {
-    Write-Success "Audio engine (mpv/vlc): already available"
+    Write-Success "Official libmpv: already installed in $LibsDir"
 } else {
-    Write-Warn "Audio engine (libmpv): missing (will download $LibMpvName to $LibsDir)"
+    Write-Warn "Official libmpv: missing (will download $LibMpvAsset to $LibsDir)"
 }
 
 if ($HasJs) {
-    Write-Success "JavaScript runtime: already available"
+    Write-Success "Official qjs: already installed in $BinDir"
 } else {
-    Write-Warn "JavaScript runtime (qjs): missing (will download $QjsAsset to $BinDir)"
+    Write-Warn "Official qjs: missing (will download $QjsAsset to $BinDir)"
 }
 
 Write-Host "  MuPlayer CLI/TUI will be installed/updated via 'uv tool install'." -ForegroundColor DarkGray
@@ -116,19 +123,21 @@ if ($LASTEXITCODE -ne 0) {
     Write-Fail "Failed to install MuPlayer via uv."
 }
 
-# 7. Download missing system dependencies (user-local, no admin required)
-if (-not $HasAudio) {
-    Write-Info "`nDownloading $LibMpvName..."
-    New-Item -ItemType Directory -Force -Path $LibsDir | Out-Null
-    Invoke-WebRequest -Uri "$ReleaseBaseUrl/$LibMpvName" -OutFile (Join-Path $LibsDir $LibMpvName) -UseBasicParsing
-    Write-Success "Installed $LibMpvName to $LibsDir"
-}
+# 7. Download missing official assets (user-local)
+if (-not $HasAudio -or -not $HasJs) {
+    if (-not $HasAudio) {
+        Write-Info "`nDownloading $LibMpvAsset..."
+        New-Item -ItemType Directory -Force -Path $LibsDir | Out-Null
+        Install-Asset $LibMpvAsset (Join-Path $LibsDir $LibMpvName)
+        Write-Success "Installed $LibMpvName to $LibsDir"
+    }
 
-if (-not $HasJs) {
-    Write-Info "`nDownloading $QjsAsset..."
-    New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-    Invoke-WebRequest -Uri "$ReleaseBaseUrl/$QjsAsset" -OutFile (Join-Path $BinDir "qjs.exe") -UseBasicParsing
-    Write-Success "Installed qjs.exe to $BinDir"
+    if (-not $HasJs) {
+        Write-Info "`nDownloading $QjsAsset..."
+        New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
+        Install-Asset $QjsAsset (Join-Path $BinDir "qjs.exe")
+        Write-Success "Installed qjs.exe to $BinDir"
+    }
 }
 
 # 8. Final summary

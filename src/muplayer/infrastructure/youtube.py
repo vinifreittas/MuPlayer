@@ -53,9 +53,7 @@ class YouTubeMediaProvider(SearchPort, MediaPort):
         base_opts: dict[str, Any] | None = None,
     ) -> None:
         if not js_runtime:
-            raise ValueError(
-                "A valid JavaScript runtime (quickjs, node, deno, or bun) is required for YouTubeMediaProvider."
-            )
+            raise ValueError("A valid QuickJS runtime (qjs) is required for YouTubeMediaProvider.")
 
         self.base_opts = base_opts or YTDL_BASE_OPTS
 

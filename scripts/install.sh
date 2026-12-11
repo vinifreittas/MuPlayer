@@ -69,11 +69,13 @@ case "$OS_RAW" in
     Linux)
         OS_TAG="linux"
         LIBMPV_NAME="libmpv.so.2"
+        LIBMPV_EXT="so.2"
         DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/MuPlayer"
         ;;
     Darwin)
         OS_TAG="macos"
         LIBMPV_NAME="libmpv.dylib"
+        LIBMPV_EXT="dylib"
         DATA_DIR="$HOME/Library/Application Support/MuPlayer"
         ;;
     *)
@@ -95,43 +97,38 @@ esac
 
 BIN_DIR="$DATA_DIR/bin"
 LIBS_DIR="$DATA_DIR/libs"
+LIBMPV_ASSET="libmpv-${OS_TAG}-${ARCH_TAG}.${LIBMPV_EXT}"
+QJS_ASSET="qjs-${OS_TAG}-${ARCH_TAG}"
 
-# 2. Detect existing dependencies
+download_asset() {
+    local asset_name="$1"
+    local dest_path="$2"
+
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    local tmp_file="${tmp_dir}/${asset_name}"
+    if ! curl -fSL --progress-bar "${RELEASE_BASE_URL}/${asset_name}" -o "$tmp_file" || [ ! -s "$tmp_file" ]; then
+        rm -rf "$tmp_dir"
+        fail "Failed to download ${asset_name}."
+    fi
+    mv -f "$tmp_file" "$dest_path"
+    rm -rf "$tmp_dir"
+}
+
+# 2. Detect existing dependencies (repo-managed only)
 HAS_UV=false
 if command -v uv >/dev/null 2>&1 || [ -x "$HOME/.local/bin/uv" ] || [ -x "$HOME/.cargo/bin/uv" ]; then
     HAS_UV=true
 fi
 
 HAS_AUDIO=false
-if [ -f "$LIBS_DIR/$LIBMPV_NAME" ] || command -v mpv >/dev/null 2>&1 || command -v vlc >/dev/null 2>&1; then
+if [ -f "$LIBS_DIR/$LIBMPV_NAME" ]; then
     HAS_AUDIO=true
-elif [ "$OS_TAG" = "linux" ]; then
-    if command -v ldconfig >/dev/null 2>&1 && ldconfig -p 2>/dev/null | grep -qE 'libmpv\.so|libvlc\.so'; then
-        HAS_AUDIO=true
-    fi
-elif [ "$OS_TAG" = "macos" ]; then
-    for candidate in \
-        "/opt/homebrew/lib/libmpv.dylib" \
-        "/usr/local/lib/libmpv.dylib" \
-        "/opt/homebrew/lib/libvlc.dylib" \
-        "/usr/local/lib/libvlc.dylib"; do
-        if [ -f "$candidate" ]; then
-            HAS_AUDIO=true
-            break
-        fi
-    done
 fi
 
 HAS_JS=false
 if [ -x "$BIN_DIR/qjs" ]; then
     HAS_JS=true
-else
-    for runtime in qjs node deno bun; do
-        if command -v "$runtime" >/dev/null 2>&1; then
-            HAS_JS=true
-            break
-        fi
-    done
 fi
 
 # 3. Display installation plan
@@ -146,15 +143,15 @@ else
 fi
 
 if [ "$HAS_AUDIO" = true ]; then
-    success "Audio engine (mpv/vlc): already available"
+    success "Official libmpv: already installed in ${LIBS_DIR}"
 else
-    warn "Audio engine (libmpv): missing (will download ${LIBMPV_NAME} to ${LIBS_DIR})"
+    warn "Official libmpv: missing (will download ${LIBMPV_ASSET} to ${LIBS_DIR})"
 fi
 
 if [ "$HAS_JS" = true ]; then
-    success "JavaScript runtime: already available"
+    success "Official qjs: already installed in ${BIN_DIR}"
 else
-    warn "JavaScript runtime (qjs): missing (will download qjs-${OS_TAG}-${ARCH_TAG} to ${BIN_DIR})"
+    warn "Official qjs: missing (will download ${QJS_ASSET} to ${BIN_DIR})"
 fi
 
 printf "  %b\n\n" "${DIM}MuPlayer CLI/TUI will be installed/updated via 'uv tool install'.${RESET}"
@@ -193,21 +190,22 @@ fi
 info "\nInstalling MuPlayer via uv..."
 uv tool install --reinstall "$REPO_URL"
 
-# 7. Download missing system dependencies (user-local, no sudo required)
-if [ "$HAS_AUDIO" = false ]; then
-    info "\nDownloading ${LIBMPV_NAME}..."
-    mkdir -p "$LIBS_DIR"
-    curl -fSL --progress-bar "${RELEASE_BASE_URL}/${LIBMPV_NAME}" -o "${LIBS_DIR}/${LIBMPV_NAME}"
-    success "Installed ${LIBMPV_NAME} to ${LIBS_DIR}"
-fi
+# 7. Download missing official assets (user-local)
+if [ "$HAS_AUDIO" = false ] || [ "$HAS_JS" = false ]; then
+    if [ "$HAS_AUDIO" = false ]; then
+        info "\nDownloading ${LIBMPV_ASSET}..."
+        mkdir -p "$LIBS_DIR"
+        download_asset "$LIBMPV_ASSET" "${LIBS_DIR}/${LIBMPV_NAME}"
+        success "Installed ${LIBMPV_NAME} to ${LIBS_DIR}"
+    fi
 
-if [ "$HAS_JS" = false ]; then
-    QJS_ASSET="qjs-${OS_TAG}-${ARCH_TAG}"
-    info "\nDownloading ${QJS_ASSET}..."
-    mkdir -p "$BIN_DIR"
-    curl -fSL --progress-bar "${RELEASE_BASE_URL}/${QJS_ASSET}" -o "${BIN_DIR}/qjs"
-    chmod +x "${BIN_DIR}/qjs"
-    success "Installed qjs to ${BIN_DIR}"
+    if [ "$HAS_JS" = false ]; then
+        info "\nDownloading ${QJS_ASSET}..."
+        mkdir -p "$BIN_DIR"
+        download_asset "$QJS_ASSET" "${BIN_DIR}/qjs"
+        chmod +x "${BIN_DIR}/qjs"
+        success "Installed qjs to ${BIN_DIR}"
+    fi
 fi
 
 # 8. Final summary
