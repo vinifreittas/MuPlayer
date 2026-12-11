@@ -28,10 +28,11 @@ class SongList(Vertical):
     playlist_name: reactive[str | None] = reactive(None)
 
     class SongSelected(Message):
-        def __init__(self, song: Song, context_songs: list[Song]):
+        def __init__(self, song: Song, context_songs: list[Song], *, is_playlist: bool = False):
             super().__init__()
             self.song = song
             self.context_songs = context_songs
+            self.is_playlist = is_playlist
 
     class PlayAll(Message):
         def __init__(self, context_songs: list[Song]):
@@ -97,7 +98,7 @@ class SongList(Vertical):
     @on(ListView.Selected, ".song-items")
     def _on_song_click(self, event: ListView.Selected) -> None:
         if isinstance(event.item, SongItem):
-            self.post_message(self.SongSelected(event.item.song, self.songs))
+            self.post_message(self.SongSelected(event.item.song, self.songs, is_playlist=bool(self.playlist_name)))
 
     @on(Button.Pressed, "#play-all-btn")
     def _on_play_all_press(self) -> None:

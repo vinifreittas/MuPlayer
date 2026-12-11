@@ -12,6 +12,7 @@ MiniPlayer #now-playing {
     width: 30%;
     height: 100%;
     align: left middle;
+    overflow: hidden;
 }
 
 MiniPlayer #track-art {
@@ -136,6 +137,7 @@ MiniPlayer #repeat-shuffle {
 MiniPlayer Button.icon-btn,
 MiniPlayer Button.icon-btn:focus {
     min-width: 4;
+    height: 1;
     background: transparent;
     color: $text-muted;
     border: none;

@@ -8,7 +8,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.css.query import NoMatches
 from textual.reactive import reactive
-from textual.widgets import ContentSwitcher, Footer, ListView
+from textual.widgets import ContentSwitcher, ListView
 
 from muplayer.application.config_service import ConfigService
 from muplayer.application.library_service import LibraryService
@@ -28,6 +28,7 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
 
     TITLE = "MuPlayer"
     CSS_PATH = "style.tcss"
+    ENABLE_COMMAND_PALETTE: ClassVar[bool] = False
     MIN_TERMINAL_COLS: ClassVar[int] = 80
     MIN_TERMINAL_ROWS: ClassVar[int] = 24
     BINDINGS: ClassVar = [
@@ -38,6 +39,9 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
         Binding("ctrl+left", "prev_track", "Prev", show=False),
         Binding("ctrl+s", "toggle_shuffle", "Shuffle", show=False),
         Binding("ctrl+r", "toggle_repeat", "Repeat", show=False),
+        Binding("ctrl+u", "open_queue", "Queue"),
+        Binding("ctrl+n", "play_next", "Play Next", show=False),
+        Binding("ctrl+e", "add_to_queue", "Add Queue", show=False),
         Binding("ctrl+a", "add_to_playlist", "Add Song"),
         Binding("ctrl+f", "focus_search", "Search"),
         Binding("ctrl+h", "go_home", "Home", show=False),
@@ -81,7 +85,6 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
                     yield SongList(id="song-list-view")
             yield SearchView(id="search-view")
         yield MiniPlayer()
-        yield Footer()
 
     async def on_mount(self) -> None:
         """Handles asynchronous application initialization and resource wiring."""

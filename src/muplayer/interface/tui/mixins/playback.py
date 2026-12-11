@@ -13,6 +13,7 @@ from textual.message_pump import MessagePump
 from muplayer.domain import Song
 from muplayer.infrastructure.i18n import t
 from muplayer.interface.tui.mixins.base import safe_call_from_thread
+from muplayer.interface.tui.modals import QueueModal
 from muplayer.interface.tui.views import SearchView
 from muplayer.interface.tui.widgets import MiniPlayer, SongList
 
@@ -164,6 +165,45 @@ class PlaybackMixin(MessagePump):
     def action_toggle_repeat(self) -> None:
         self.is_repeating = not self.is_repeating
 
+    def action_open_queue(self) -> None:
+        if isinstance(getattr(self, "screen", None), QueueModal):
+            self.screen.dismiss()
+            return
+        self.push_screen(QueueModal(self.playback_service.current_queue, self.playback_service.current_index))
+
+    def action_play_next(self) -> None:
+        target_song = self._resolve_target_song()  # type: ignore[attr-defined]
+        if not target_song:
+            self.notify(t("queue_no_song_selected"), severity="warning")
+            return
+        idx, should_start = self.playback_service.play_next(target_song)
+        if should_start:
+            self._play_track(idx)
+        else:
+            self.notify(t("queue_added_next").format(title=target_song.title), severity="information")
+        self._refresh_open_queue_modal()
+
+    def action_add_to_queue(self) -> None:
+        target_song = self._resolve_target_song()  # type: ignore[attr-defined]
+        if not target_song:
+            self.notify(t("queue_no_song_selected"), severity="warning")
+            return
+        idx, should_start = self.playback_service.add_to_queue(target_song)
+        if should_start:
+            self._play_track(idx)
+        else:
+            self.notify(t("queue_added_end").format(title=target_song.title), severity="information")
+        self._refresh_open_queue_modal()
+
+    def _refresh_open_queue_modal(self, *, focus_index: int | None = None) -> None:
+        screen = getattr(self, "screen", None)
+        if isinstance(screen, QueueModal):
+            screen.refresh_queue(
+                self.playback_service.current_queue,
+                self.playback_service.current_index,
+                focus_index=focus_index,
+            )
+
     def _update_playback_progress(self) -> None:
         current_time, should_advance = self.playback_service.update_progress()
         self.current_time = current_time
@@ -191,7 +231,8 @@ class PlaybackMixin(MessagePump):
     @on(SearchView.SongSelected)
     @on(SongList.SongSelected)
     def _handle_song_selection(self, event: SearchView.SongSelected | SongList.SongSelected) -> None:
-        idx = self.playback_service.set_queue(event.context_songs, start_song=event.song)
+        songs = event.context_songs if isinstance(event, SongList.SongSelected) and event.is_playlist else [event.song]
+        idx = self.playback_service.set_queue(songs, start_song=event.song)
         self._play_track(idx)
 
     @on(SongList.PlayAll)
@@ -213,3 +254,42 @@ class PlaybackMixin(MessagePump):
     def _handle_prev_track(self) -> None:
         prev_idx = self.playback_service.get_prev_index()
         self._play_track(prev_idx)
+
+    @on(MiniPlayer.OpenQueue)
+    def _handle_open_queue(self) -> None:
+        self.action_open_queue()
+
+    @on(TrackStarted)
+    def _handle_track_started_queue_sync(self) -> None:
+        self._refresh_open_queue_modal()
+
+    @on(QueueModal.JumpToTrack)
+    def _handle_queue_jump(self, event: QueueModal.JumpToTrack) -> None:
+        self._play_track(event.index)
+        self._refresh_open_queue_modal(focus_index=event.index)
+
+    @on(QueueModal.MoveTrack)
+    def _handle_queue_move(self, event: QueueModal.MoveTrack) -> None:
+        if self.playback_service.move_queue_item(event.from_index, event.to_index):
+            self._refresh_open_queue_modal(focus_index=event.to_index)
+
+    @on(QueueModal.RemoveTrack)
+    def _handle_queue_remove(self, event: QueueModal.RemoveTrack) -> None:
+        active_changed, new_active = self.playback_service.remove_from_queue(event.index)
+        if active_changed:
+            if new_active is not None:
+                self._play_track(self.playback_service.current_index)
+            else:
+                self.is_playing = False
+                self.current_time = 0
+                with contextlib.suppress(NoMatches):
+                    mini = self.query_one(MiniPlayer)
+                    mini.current_song = None
+                    mini.is_playing = False
+        self._refresh_open_queue_modal(focus_index=event.index)
+
+    @on(QueueModal.ClearQueue)
+    def _handle_queue_clear(self) -> None:
+        self.playback_service.clear_queue(keep_active=True)
+        self._refresh_open_queue_modal()
+        self.notify(t("queue_cleared"), severity="information")

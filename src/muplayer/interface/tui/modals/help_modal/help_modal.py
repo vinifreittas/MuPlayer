@@ -28,6 +28,7 @@ class HelpModal(ModalScreen[None]):
                     ("Ctrl+Left / Ctrl+Right", t("help_key_prev_next")),
                     ("Ctrl+S", t("help_key_shuffle")),
                     ("Ctrl+R", t("help_key_repeat")),
+                    ("Ctrl+U", t("help_key_open_queue")),
                 ],
             ),
             (
@@ -46,6 +47,8 @@ class HelpModal(ModalScreen[None]):
                 [
                     ("Up / Down / Enter", t("help_key_list_nav")),
                     ("Ctrl+A", t("help_key_add_playlist")),
+                    ("Ctrl+N", t("help_key_play_next")),
+                    ("Ctrl+E", t("help_key_add_queue")),
                     ("Delete", t("help_key_remove_song")),
                 ],
             ),

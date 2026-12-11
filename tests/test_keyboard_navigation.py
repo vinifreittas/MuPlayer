@@ -2,14 +2,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from textual.containers import VerticalScroll
-from textual.widgets import Button, Footer, Input, ListView
+from textual.widgets import Button, Input, ListView
 
 from muplayer.domain import Playlist, Song
 from muplayer.infrastructure.i18n import set_locale, t
 from muplayer.interface.tui.app import MuPlayer
 from muplayer.interface.tui.modals import Configurations, HelpModal, SelectPlaylistModal, TerminalTooSmallScreen
 from muplayer.interface.tui.views import SearchView
-from muplayer.interface.tui.widgets import MiniPlayer, Sidebar, SongList
+from muplayer.interface.tui.widgets import Sidebar, SongList
 
 
 def _make_app(playlists: list[Playlist] | None = None) -> tuple[MuPlayer, MagicMock, MagicMock]:
@@ -151,16 +151,13 @@ async def test_global_navigation_shortcuts_and_input_isolation():
 
 
 @pytest.mark.asyncio
-async def test_footer_mounted_at_80x24():
+async def test_footer_and_command_palette_disabled_at_80x24():
     app, _, _ = _make_app()
     async with app.run_test(size=(80, 24)) as pilot:
         await pilot.pause()
-        footer = app.query_one(Footer)
-        miniplayer = app.query_one(MiniPlayer)
-        assert footer is not None
+        assert app.ENABLE_COMMAND_PALETTE is False
+        assert len(app.query("Footer")) == 0
         assert not isinstance(app.screen, TerminalTooSmallScreen)
-        # Footer must sit below MiniPlayer without overlapping MiniPlayer's progress bar
-        assert miniplayer.region.bottom <= footer.region.y
 
 
 @pytest.mark.asyncio
@@ -196,7 +193,7 @@ async def test_ctrl_a_adds_highlighted_song_when_list_focused_and_no_active_song
 
 
 @pytest.mark.asyncio
-async def test_ctrl_a_falls_back_to_active_song_outside_song_list():
+async def test_ctrl_a_does_not_fallback_to_active_song_outside_song_list():
     active_song = Song(title="Playing Track", artist="Artist", duration=180, source="https://yt/active")
     pl = Playlist(id=1, name="Favorites", songs=[])
     app, playback, _ = _make_app([pl])
@@ -209,7 +206,7 @@ async def test_ctrl_a_falls_back_to_active_song_outside_song_list():
 
         await pilot.press("ctrl+a")
         await pilot.pause()
-        assert isinstance(app.screen, SelectPlaylistModal)
+        assert not isinstance(app.screen, SelectPlaylistModal)
 
 
 @pytest.mark.asyncio

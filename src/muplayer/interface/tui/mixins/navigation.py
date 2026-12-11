@@ -42,7 +42,7 @@ class NavigationMixin(MessagePump):
         self.active_view = "dashboard-view"
 
     def _resolve_target_song(self) -> Song | None:
-        """Returns the highlighted SongItem's song if focused on a song list, else the active song."""
+        """Returns the highlighted SongItem's song if focused on a song list, else None."""
         focused = getattr(self, "focused", None)
         if (
             isinstance(focused, ListView)
@@ -50,7 +50,7 @@ class NavigationMixin(MessagePump):
             and isinstance(focused.highlighted_child, SongItem)
         ):
             return focused.highlighted_child.song
-        return self.playback_service.active_song
+        return None
 
     async def action_add_to_playlist(self) -> None:
         """Opens playlist modal for the highlighted list song or active song."""
