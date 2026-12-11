@@ -19,14 +19,14 @@ def _fail(msg: str) -> None:
     raise typer.Exit(code=1)
 
 
-def _validate_environment(engines: dict, check_terminal, detect_js) -> None:
-    """Run pre-flight checks."""
+def _validate_environment(libmpv_path: str | None, check_terminal, js_runtime: dict | None) -> None:
+    """Run pre-flight checks for repo-managed libmpv, terminal, and qjs."""
 
-    if not (engines.get("mpv") or engines.get("vlc")):
+    if not libmpv_path:
         _fail(
-            "Neither 'mpv' nor 'vlc' library was found on your system.\n"
-            "MuPlayer needs one of these engines to play music.\n\n"
-            "Run the installer to set up dependencies:\n"
+            "Official 'libmpv' library was not found in MuPlayer's libs directory.\n"
+            "MuPlayer requires the repo-managed libmpv asset to play music.\n\n"
+            "Run 'muplayer update' or re-run the installer to fetch official assets:\n"
             "  Linux/macOS: curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | bash\n"
             "  Windows:     irm https://vinifreittas.github.io/MuPlayer/install.ps1 | iex"
         )
@@ -39,11 +39,13 @@ def _validate_environment(engines: dict, check_terminal, detect_js) -> None:
             "Please run MuPlayer inside a modern interactive terminal emulator."
         )
 
-    if not detect_js():
+    if not js_runtime:
         _fail(
-            "No JavaScript runtime (quickjs, node, deno, or bun) found on system PATH.\n"
+            "Official 'qjs' (QuickJS) runtime was not found in MuPlayer's bin directory.\n"
             "Required to extract YouTube audio stream URLs via yt-dlp.\n\n"
-            "Please install QuickJS or Node.js on your system."
+            "Run 'muplayer update' or re-run the installer to fetch official assets:\n"
+            "  Linux/macOS: curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | bash\n"
+            "  Windows:     irm https://vinifreittas.github.io/MuPlayer/install.ps1 | iex"
         )
 
 
@@ -66,19 +68,19 @@ def main(
     from muplayer.application.library_service import LibraryService
     from muplayer.application.playback_service import PlaybackService
     from muplayer.application.search_service import SearchService
-    from muplayer.infrastructure.audio import AudioPlayerAdapter
     from muplayer.infrastructure.config_manager import ConfigManager
     from muplayer.infrastructure.database import TortoiseStorageAdapter
     from muplayer.infrastructure.i18n import set_locale
     from muplayer.infrastructure.logging import setup_logging
+    from muplayer.infrastructure.mpv_player import MPVPlayerAdapter
     from muplayer.infrastructure.system import (
-        check_engines,
         check_terminal_support,
-        detect_js_runtime,
         get_bin_dir,
         get_cache_dir,
         get_data_dir,
         get_libs_dir,
+        get_local_js_runtime,
+        get_local_libmpv_path,
         get_log_dir,
     )
     from muplayer.infrastructure.youtube import YouTubeMediaProvider
@@ -96,8 +98,9 @@ def main(
 
     # 2. Logging & Environment Validation
     setup_logging(log_dir=get_log_dir(), log_level=logging.DEBUG)
-    engines = check_engines()
-    _validate_environment(engines, check_terminal_support, detect_js_runtime)
+    libmpv_path = get_local_libmpv_path()
+    js_runtime = get_local_js_runtime()
+    _validate_environment(libmpv_path, check_terminal_support, js_runtime)
 
     # 2. Setup Configuration
     data_dir = get_data_dir()
@@ -111,10 +114,8 @@ def main(
     try:
         cache = diskcache.Cache(str(get_cache_dir()))
         storage = TortoiseStorageAdapter(db_path=data_dir / "app_data.db")
-        player_engine = "mpv" if engines.get("mpv") else "vlc"
-        lib_path = engines.get(player_engine)
-        audio_player = AudioPlayerAdapter(engine=player_engine, lib_path=lib_path)
-        youtube_provider = YouTubeMediaProvider(js_runtime=detect_js_runtime())
+        audio_player = MPVPlayerAdapter(lib_path=libmpv_path)
+        youtube_provider = YouTubeMediaProvider(js_runtime=js_runtime)
 
         app = MuPlayer(
             playback_service=PlaybackService(audio_player, youtube_provider, cache),

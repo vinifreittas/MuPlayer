@@ -1,117 +1,247 @@
-# 🎵 MuPlayer
+<div align="center">
 
-**MuPlayer** is a lightweight and efficient terminal-based audio player (TUI), turning YouTube into your personal streaming service. It is designed for developers and command-line enthusiasts who want to listen to music and podcasts without browser distractions or excessive memory usage.
+<h1>MuPlayer</h1>
 
-It uses `yt-dlp` for search and stream URL extraction, `mpv` or `vlc` for continuous audio playback, the `Textual` framework for its rich TUI, and `SQLite` (via Tortoise ORM) for local library and playlist management.
+<p><strong>A lightweight, keyboard-first terminal audio player for distraction-free YouTube streaming.</strong><br />Built for developers and terminal power users who want crisp audio without keeping a browser tab open.</p>
+
+<p>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12+" /></a>
+  <a href="https://textual.textualize.io/"><img src="https://img.shields.io/badge/UI-Textual%20TUI-907AA9?style=flat-square" alt="Textual TUI" /></a>
+  <a href="https://github.com/yt-dlp/yt-dlp"><img src="https://img.shields.io/badge/Stream-yt--dlp-EA9A97?style=flat-square&logo=youtube&logoColor=232136" alt="yt-dlp" /></a>
+  <a href="#cli"><img src="https://img.shields.io/badge/Audio-libmpv-3E8FB0?style=flat-square" alt="libmpv" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-9CCFD8?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<img src="./docs/assets/eq-rose-pine.svg" alt="" width="100%" />
+
+<p>
+  <a href="#gallery">Gallery</a> &nbsp;·&nbsp;
+  <a href="#three-steps-to-flow">3-Step Flow</a> &nbsp;·&nbsp;
+  <a href="#why-muplayer">Why MuPlayer</a> &nbsp;·&nbsp;
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#controls">Controls</a> &nbsp;·&nbsp;
+  <a href="#cli">CLI</a> &nbsp;·&nbsp;
+  <a href="#roadmap">Roadmap</a>
+</p>
+
+</div>
 
 ---
 
-## ✨ Main Features and Qualities
+<a id="gallery"></a>
 
-* **Lightweight and Fast:** Minimal CPU and RAM usage (without browser overhead).
-* **Direct Streaming:** Instant audio playback streamed entirely in memory, with no prior download required.
-* **Modern TUI:** Responsive interface built with Textual, media keyboard shortcuts, built-in themes (e.g., Rosé Pine Moon, Nord), and MiniPlayer.
-* **Complete Local Library:** Management of custom playlists, saved/favorite tracks, and playback history through SQLite.
-* **Fast Import:** Import public YouTube playlists directly from a link/URL.
-* **Smart Diagnostics and Fallback:** Automatic dependency detection at startup and dynamic switching between audio engines (`mpv` and `vlc`).
+## Live TUI Gallery
+
+Four real views captured directly from MuPlayer — showcasing built-in Textual themes, live YouTube search, queue playback, and instant settings switching.
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/tui-main-rose-pine.svg" alt="MuPlayer in Rosé Pine Moon theme" width="100%" />
+      <br />
+      <sub><strong>Rosé Pine Moon</strong> <em>(Default)</em> — Custom Playlists &amp; MiniPlayer</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/tui-search-results.svg" alt="MuPlayer YouTube search in Nord theme" width="100%" />
+      <br />
+      <sub><strong>Nord</strong> — Instant YouTube Search &amp; 5-min Query Cache</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/tui-tokyo-night.svg" alt="MuPlayer queue and playback in Tokyo Night theme" width="100%" />
+      <br />
+      <sub><strong>Tokyo Night</strong> — Keyboard-First Queue &amp; Playback</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="./docs/assets/tui-settings-modal.svg" alt="MuPlayer live settings modal" width="100%" />
+      <br />
+      <sub><strong>Live Settings Modal</strong> — Switch Themes, <code>EN</code>/<code>PT</code> Language &amp; Search Limit</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 🚀 Quick Installation (Plug-and-Play)
+<a id="three-steps-to-flow"></a>
 
-Run the one-line installer for your operating system. It automatically installs `uv` (if needed), installs MuPlayer, and downloads any missing audio/JS dependencies (`libmpv` and `qjs`) into user-local directories without requiring `sudo` or admin privileges.
+## Three Steps to Flow
 
-### Linux & macOS
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h3>01. Search</h3>
+      <p>Query YouTube straight from the TUI via <code>yt-dlp</code>. Results are disk-cached for <strong>5 minutes</strong> so repeat lookups feel instantaneous.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>02. Stream In-Memory</h3>
+      <p>Audio streams directly through repo-managed <strong>libmpv</strong> using <strong>1-hour</strong> cached stream URLs — zero local audio files left on disk.</p>
+    </td>
+    <td width="33%" valign="top">
+      <h3>03. Curate Locally</h3>
+      <p>Build custom playlists and track listening history in a local <strong>SQLite</strong> database — fast, private, and completely yours.</p>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a id="why-muplayer"></a>
+
+## Browser YouTube vs. MuPlayer
+
+| Dimension | Browser YouTube | MuPlayer |
+| :--- | :--- | :--- |
+| **RAM & CPU** | Heavy browser tabs, video decoding, and JS bloat | Lightweight TUI with native audio-only streaming |
+| **Focus & Distractions** | Recommendations, thumbnails, comments, and autoplay traps | Clean terminal interface built for deep work |
+| **Audio Delivery** | Downloads full video streams in the background | Pure in-memory audio streaming via `yt-dlp` + `libmpv` |
+| **Keyboard Control** | Fragmented shortcuts requiring tab focus | Global, consistent TUI keybindings for playback, volume, queue, and modals |
+| **Local Library** | Tied to cloud accounts and browser sessions | Local SQLite playlists & play history stored under XDG data directories |
+| **Engine & Diagnostics** | Silent buffering issues with no built-in diagnostics | Repo-managed `libmpv` & `qjs` assets with `muplayer doctor` environment checks |
+
+---
+
+<a id="install"></a>
+
+## Quick Start
+
+Install MuPlayer in a single command. The installer sets up `muplayer` and automatically provisions the minimal `libmpv` audio engine and `qjs` JavaScript runtime inside MuPlayer's local data directory.
+
+**macOS & Linux**
 
 ```bash
-curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | bash
+curl -fsSL https://vinifreittas.github.io/MuPlayer/install.sh | sh
 ```
 
-### Windows (PowerShell)
+**Windows (PowerShell)**
 
 ```powershell
 irm https://vinifreittas.github.io/MuPlayer/install.ps1 | iex
 ```
 
-### Start the Player
-
-After installation completes, start the TUI player:
+**Launch the TUI**
 
 ```bash
 muplayer
 ```
 
-<details>
-<summary>Manual Installation with <code>uv</code></summary>
+> MuPlayer adapts cleanly to terminal windows of at least **80×24** characters and supports `EN` / `PT` localization out of the box.
 
-Requires Python `>= 3.12` and [uv](https://docs.astral.sh/uv/):
+---
+
+<a id="controls"></a>
+
+## Visual Control Deck
+
+<table>
+  <tr>
+    <th width="50%" align="left">Playback &amp; Queue</th>
+    <th width="50%" align="left">Navigation, Lists &amp; Modals</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <p><kbd>Space</kbd> &nbsp; Toggle Play / Pause</p>
+      <p><kbd>Ctrl</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> &nbsp; Volume (+5% / −5%)</p>
+      <p><kbd>Ctrl</kbd> + <kbd>←</kbd> / <kbd>→</kbd> &nbsp; Previous / Next track</p>
+      <p><kbd>Ctrl</kbd> + <kbd>S</kbd> &nbsp; Toggle Shuffle mode</p>
+      <p><kbd>Ctrl</kbd> + <kbd>R</kbd> &nbsp; Toggle Repeat mode</p>
+      <p><kbd>Ctrl</kbd> + <kbd>U</kbd> &nbsp; Open Queue modal (jump, reorder, remove, clear)</p>
+      <p><kbd>Ctrl</kbd> + <kbd>N</kbd> / <kbd>E</kbd> &nbsp; Play next / Add to queue</p>
+    </td>
+    <td valign="top">
+      <p><kbd>Ctrl</kbd> + <kbd>F</kbd> &nbsp; Focus search bar</p>
+      <p><kbd>Ctrl</kbd> + <kbd>H</kbd> &nbsp; Go to Home view</p>
+      <p><kbd>Ctrl</kbd> + <kbd>A</kbd> &nbsp; Add highlighted or active song to playlist</p>
+      <p><kbd>Delete</kbd> &nbsp; Remove highlighted song from playlist</p>
+      <p><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> &nbsp; Move focus across panels</p>
+      <p><kbd>F1</kbd> / <kbd>F2</kbd> &nbsp; Open Help / Settings modal</p>
+      <p><kbd>Esc</kbd> &nbsp; Return from Search or close active modal</p>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a id="cli"></a>
+
+## CLI Utility Belt
+
+Listening and queue management live 100% inside the TUI. The CLI focuses strictly on diagnostics and maintenance:
+
+| Command | Description |
+| :--- | :--- |
+| `muplayer` | Launch the interactive Textual TUI |
+| `muplayer doctor` | Inspect `libmpv` audio engine, `qjs` JS runtime, and terminal capabilities |
+| `muplayer log [index]` | Inspect recent JSON-lines session logs (latest by default, or by index) |
+| `muplayer update` | Update MuPlayer and sync official `libmpv`/`qjs` assets atomically |
+| `muplayer uninstall` | Remove the package along with local data, engines, and cache |
+| `muplayer version` | Print the installed MuPlayer version |
+
+<details>
+<summary><strong>XDG Storage &amp; Cache Layout</strong></summary>
+
+MuPlayer follows standard XDG directories via `platformdirs` (Linux paths shown; macOS and Windows use native equivalents):
+
+| Directory | Contents |
+| :--- | :--- |
+| `~/.local/share/MuPlayer/` | `app_data.db` (SQLite playlists & history), `config.json`, `bin/`, `libs/` |
+| `~/.cache/MuPlayer/` | Disk cache for search queries (5 min TTL) and extracted stream URLs (1h TTL) |
+| `~/.local/state/MuPlayer/log/` | Rotating JSON-lines logs (`app-<timestamp>.log`, last 5 kept; override with `APP_LOG_BACKUPS`) |
+
+</details>
+
+<details>
+<summary><strong>Development Setup</strong></summary>
+
+Clone the repository and bootstrap the local environment with `uv`:
 
 ```bash
-uv tool install git+https://github.com/vinifreittas/MuPlayer.git
+git clone https://github.com/vinifreittas/MuPlayer.git
+cd MuPlayer
+
+# macOS / Linux
+./scripts/dev-setup.sh
+
+# Windows (PowerShell)
+./scripts/dev-setup.ps1
 ```
 
-*(You will also need `mpv` or `vlc` and a JS runtime such as `quickjs`, `node`, `deno`, or `bun` available on your system.)*
+Common developer commands:
+
+```bash
+uv run muplayer                 # Run the TUI from source
+uv run pytest                   # Run the test suite
+uv run ruff check src/ tests/   # Lint the codebase
+```
+
+See [AGENTS.md](AGENTS.md) for the full Clean Architecture overview, repository map, and contributor conventions.
 
 </details>
 
 ---
 
-## ⌨️ Keyboard Controls
+<a id="roadmap"></a>
 
-| Keybinding | Action | Description |
-| :--- | :--- | :--- |
-| `space` | Play / Pause | Toggle playback |
-| `ctrl+up` / `ctrl+down` | Volume | Increase / Decrease volume (+/- 5%) |
-| `ctrl+right` / `ctrl+left` | Navigation | Next track / Previous track |
-| `s` | Shuffle | Toggle shuffle mode |
-| `r` | Repeat | Toggle repeat mode |
-| `a` | Add to Playlist | Open modal to add current track to a playlist |
-| `esc` | Close / Dismiss | Close open modal or dialog |
+## Roadmap
+
+> **Coming next to MuPlayer:**
+> - **Public YouTube Playlist URL Import** — import entire public playlists directly into your local library
+> - **Favorites** — one-key bookmarking for quick access to your go-to tracks
+> - **Discover View** — curated recommendations and quick-start listening mixes inside the TUI
 
 ---
 
-## 🛠️ CLI Commands
+<div align="center">
 
-MuPlayer provides a complete set of Typer commands (available through `muplayer <command>` or `uv run muplayer <command>`):
+<img src="./docs/assets/eq-rose-pine.svg" alt="" width="100%" />
 
-| Command | Description |
-| :--- | :--- |
-| `muplayer` | Starts the player's main TUI. |
-| `muplayer doctor` | Displays a complete system diagnosis (terminal, audio engines, JS runtime, and XDG directories). |
-| `muplayer log [index]` | Displays saved system logs (`-d`/`--debug` includes debug records, `<index>` selects older logs). |
-| `muplayer update` | Checks for and installs the latest MuPlayer version from the repository. |
-| `muplayer version` | Displays the current application version. |
+<p>
+  <strong>Built for those who can't live without a terminal and good music.</strong>
+</p>
 
----
+<p>
+  Released under the <a href="LICENSE">MIT License</a> &nbsp;·&nbsp;
+  <a href="https://github.com/vinifreittas/MuPlayer">vinifreittas/MuPlayer</a>
+</p>
 
-## 📁 Storage and Configuration (XDG Standard)
-
-MuPlayer data is stored in standard operating system directories managed by `platformdirs`:
-
-* **Database and Configuration:** `~/.local/share/MuPlayer/` (`app_data.db`, `config.json`)
-* **Search and URL Cache:** `~/.cache/MuPlayer/` (5-minute search cache and 1-hour stream URL cache)
-* **System Logs:** `~/.local/state/MuPlayer/logs/`
-
----
-
-## 🛠️ Technologies Used
-
-* **[Textual](https://textualize.io):** Terminal user interface (TUI) framework.
-* **[yt-dlp](https://github.com/yt-dlp/yt-dlp):** YouTube audio stream search and extraction.
-* **[mpv](https://mpv.io) / [VLC](https://www.videolan.org):** High-fidelity audio playback engines.
-* **[Tortoise ORM](https://tortoise.github.io) & [SQLite](https://www.sqlite.org):** Asynchronous persistence for the local library and playlists.
-* **[Typer](https://typer.tiangolo.com) & [Rich](https://rich.readthedocs.io):** Command-line interface (CLI) framework and report formatting.
-
----
-
-## 👨‍💻 Development
-
-Clone the repository and run the setup script (`uv sync`, `pre-commit`, and local `libmpv`/`qjs`):
-
-```bash
-git clone https://github.com/vinifreittas/MuPlayer.git
-cd MuPlayer
-./scripts/dev-setup.sh   # Windows (PowerShell): .\scripts\dev-setup.ps1
-```
-
-Run from source with `uv run muplayer` or run tests with `uv run pytest`. See [AGENTS.md](AGENTS.md) for architecture and full development commands.
+</div>

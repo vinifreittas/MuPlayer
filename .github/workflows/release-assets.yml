@@ -2,11 +2,6 @@ name: Build & Release Assets
 
 on:
   workflow_dispatch:
-    inputs:
-      tag_name:
-        description: 'Target release tag'
-        required: true
-        default: 'latest'
 
 env:
   FFMPEG_VERSION: '7.1.1'
@@ -227,6 +222,7 @@ jobs:
           p.terminate()
           print(f'Windows smoke test PASSED! libmpv-2.dll size: {dll.stat().st_size / (1024*1024):.2f} MiB')
           '@ | python -
+          cp "$GITHUB_WORKSPACE/libmpv-2.dll" "$GITHUB_WORKSPACE/libmpv-windows-x86_64.dll"
 
       - name: Upload Windows assets
         uses: actions/upload-artifact@v4
@@ -238,20 +234,31 @@ jobs:
             qjs-macos-x86_64
             qjs-macos-arm64
             qjs-windows-x86_64.exe
-            libmpv-2.dll
+            libmpv-windows-x86_64.dll
 
   bundle-linux:
-    name: Bundle Linux minimal libmpv asset
-    runs-on: ubuntu-24.04
+    name: Bundle Linux minimal libmpv (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential meson ninja-build pkg-config nasm cmake curl xz-utils \
-            python3-jinja2 python3-venv \
+            build-essential pkg-config nasm cmake curl xz-utils \
+            python3-venv \
             libasound2-dev libpulse-dev libpipewire-0.3-dev
+          python3 -m venv /tmp/build-venv
+          /tmp/build-venv/bin/pip install --quiet meson ninja jinja2
+          echo "/tmp/build-venv/bin" >> "$GITHUB_PATH"
 
       - name: Build minimal audio-only libmpv.so.2
         run: |
@@ -415,16 +422,25 @@ jobs:
           p.terminate()
           print(f"Linux smoke test PASSED! libmpv.so.2 size: {so.stat().st_size / (1024*1024):.2f} MiB")
           EOF
+          cp "$GITHUB_WORKSPACE/libmpv.so.2" "$GITHUB_WORKSPACE/libmpv-linux-${{ matrix.arch }}.so.2"
 
       - name: Upload Linux assets
         uses: actions/upload-artifact@v4
         with:
-          name: linux-assets
-          path: libmpv.so.2
+          name: linux-assets-${{ matrix.arch }}
+          path: libmpv-linux-${{ matrix.arch }}.so.2
 
   bundle-macos:
-    name: Bundle macOS minimal libmpv asset
-    runs-on: macos-latest
+    name: Bundle macOS minimal libmpv (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Install build tools
@@ -596,12 +612,13 @@ jobs:
           p.terminate()
           print(f"macOS smoke test PASSED! libmpv.dylib size: {dylib.stat().st_size / (1024*1024):.2f} MiB")
           EOF
+          cp "$GITHUB_WORKSPACE/libmpv.dylib" "$GITHUB_WORKSPACE/libmpv-macos-${{ matrix.arch }}.dylib"
 
       - name: Upload macOS assets
         uses: actions/upload-artifact@v4
         with:
-          name: macos-assets
-          path: libmpv.dylib
+          name: macos-assets-${{ matrix.arch }}
+          path: libmpv-macos-${{ matrix.arch }}.dylib
 
   upload-assets:
     name: Verify and publish all release assets
@@ -624,9 +641,11 @@ jobs:
             "qjs-macos-x86_64"
             "qjs-macos-arm64"
             "qjs-windows-x86_64.exe"
-            "libmpv.so.2"
-            "libmpv.dylib"
-            "libmpv-2.dll"
+            "libmpv-linux-x86_64.so.2"
+            "libmpv-linux-arm64.so.2"
+            "libmpv-macos-x86_64.dylib"
+            "libmpv-macos-arm64.dylib"
+            "libmpv-windows-x86_64.dll"
           )
           missing=()
           for f in "${files[@]}"; do
@@ -641,16 +660,22 @@ jobs:
           ls -lh "${files[@]}"
           echo "All release assets verified successfully."
 
+      - name: Generate release tag
+        id: release_tag
+        run: echo "tag=assets-$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag_name || 'latest' }}
+          tag_name: ${{ steps.release_tag.outputs.tag }}
           files: |
             qjs-linux-x86_64
             qjs-linux-arm64
             qjs-macos-x86_64
             qjs-macos-arm64
             qjs-windows-x86_64.exe
-            libmpv.so.2
-            libmpv.dylib
-            libmpv-2.dll
+            libmpv-linux-x86_64.so.2
+            libmpv-linux-arm64.so.2
+            libmpv-macos-x86_64.dylib
+            libmpv-macos-arm64.dylib
+            libmpv-windows-x86_64.dll

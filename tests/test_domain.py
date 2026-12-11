@@ -58,7 +58,7 @@ def test_queue_state_methods():
     queue.toggle_shuffle()  # disable shuffle for deterministic repeat test
 
     # get_next_index using internal state
-    assert queue.get_next_index() == 0  # repeating enabled -> loops back to 0
+    assert queue.get_next_index() == 1  # repeating enabled -> loops current track (index 1)
 
     queue.toggle_repeat()  # disable repeat
     assert queue.get_next_index() is None
@@ -75,3 +75,93 @@ def test_queue_state_methods():
     assert queue.songs == []
     assert queue.current_index == -1
     assert queue.active_song is None
+
+
+def test_queue_play_next_and_add_to_queue():
+    """Validates play_next and add_to_queue on empty and non-empty queues."""
+    s1 = Song(title="S1", artist="A1", source="u1")
+    s2 = Song(title="S2", artist="A2", source="u2")
+    s3 = Song(title="S3", artist="A3", source="u3")
+    q = QueueState()
+
+    assert q.play_next(s1) == 0
+    assert q.active_song == s1
+    assert q.current_index == 0
+
+    assert q.add_to_queue(s3) == 1
+    assert q.play_next(s2) == 1
+    assert q.songs == [s1, s2, s3]
+
+
+def test_queue_remove_at_and_move_item():
+    """Validates remove_at and move_item index consistency."""
+    s1 = Song(title="S1", artist="A1", source="u1")
+    s2 = Song(title="S2", artist="A2", source="u2")
+    s3 = Song(title="S3", artist="A3", source="u3")
+    q = QueueState()
+    q.set_songs([s1, s2, s3], start_song=s2)
+    q.select_track(1)
+
+    assert q.move_item(2, 0) is True
+    assert q.songs == [s3, s1, s2]
+    assert q.current_index == 2
+    assert q.active_song == s2
+
+    # Out-of-bounds or same-index move is a safe no-op
+    assert q.move_item(0, 0) is False
+    assert q.move_item(-1, 1) is False
+    assert q.move_item(0, 99) is False
+
+    removed, active_changed = q.remove_at(0)
+    assert removed == s3
+    assert active_changed is False
+    assert q.current_index == 1
+
+    removed_active, active_changed = q.remove_at(1)
+    assert removed_active == s2
+    assert active_changed is True
+    assert q.current_index == 0
+    assert q.active_song == s1
+
+    removed_last, active_changed = q.remove_at(0)
+    assert removed_last == s1
+    assert active_changed is True
+    assert q.current_index == -1
+    assert q.active_song is None
+
+
+def test_queue_repeat_loops_current_track_and_shuffle_materializes():
+    """Validates single-track repeat and materialized shuffle with unshuffle restoration."""
+    songs = [Song(title=f"S{i}", artist="A", source=f"u{i}") for i in range(6)]
+    q = QueueState()
+    q.set_songs(songs, start_song=songs[1])
+    q.select_track(1)
+
+    assert q.get_next_index(is_repeating=True) == 1
+
+    assert q.toggle_shuffle() is True
+    assert q.songs[:2] == songs[:2]
+    assert {s.source for s in q.songs} == {s.source for s in songs}
+    assert q.get_next_index() == 2
+    assert q.get_prev_index(current_time=0) == 0
+
+    # Insert while shuffled, then unshuffle
+    extra = Song(title="Extra", artist="A", source="u_extra")
+    q.play_next(extra)
+    assert q.toggle_shuffle() is False
+    assert q.active_song == songs[1]
+    assert q.songs[q.current_index] == songs[1]
+    assert extra in q.songs
+
+
+def test_queue_clear_upcoming():
+    """Validates clear_upcoming keeps active song and removes following tracks."""
+    songs = [Song(title=f"S{i}", artist="A", source=f"u{i}") for i in range(4)]
+    q = QueueState()
+    q.set_songs(songs, start_song=songs[1])
+    q.select_track(1)
+
+    q.clear_upcoming()
+    assert q.songs == [songs[0], songs[1]]
+    assert q.current_index == 1
+    assert q.active_song == songs[1]

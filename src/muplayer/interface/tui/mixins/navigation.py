@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING, Any
 from textual import on
 from textual.css.query import NoMatches
 from textual.message_pump import MessagePump
-from textual.widgets import ContentSwitcher
+from textual.widgets import ContentSwitcher, Input, ListView
 
 from muplayer.domain import Song
 from muplayer.infrastructure.i18n import t
 from muplayer.interface.tui.mixins.playback import PlaybackMixin
-from muplayer.interface.tui.modals import Configurations, ConfirmModal, SelectPlaylistModal
+from muplayer.interface.tui.modals import Configurations, ConfirmModal, HelpModal, SelectPlaylistModal
 from muplayer.interface.tui.views import DiscoverView, HomeView
-from muplayer.interface.tui.widgets import Header, MiniPlayer, Sidebar, SongList
+from muplayer.interface.tui.widgets import Header, MiniPlayer, Sidebar, SongItem, SongList
 
 if TYPE_CHECKING:
     from muplayer.application.config_service import ConfigService
@@ -41,10 +41,21 @@ class NavigationMixin(MessagePump):
             self.query_one("#main-content-switcher", ContentSwitcher).current = panel_id
         self.active_view = "dashboard-view"
 
+    def _resolve_target_song(self) -> Song | None:
+        """Returns the highlighted SongItem's song if focused on a song list, else None."""
+        focused = getattr(self, "focused", None)
+        if (
+            isinstance(focused, ListView)
+            and focused.id in ("song-playlist", "song-results")
+            and isinstance(focused.highlighted_child, SongItem)
+        ):
+            return focused.highlighted_child.song
+        return None
+
     async def action_add_to_playlist(self) -> None:
-        """Opens playlist modal for the active song."""
-        active_song = self.playback_service.active_song
-        if not active_song:
+        """Opens playlist modal for the highlighted list song or active song."""
+        target_song = self._resolve_target_song()
+        if not target_song:
             self.notify(t("no_active_song"), severity="warning")
             return
 
@@ -53,7 +64,7 @@ class NavigationMixin(MessagePump):
         def handle_modal_result(selected_name: str | None) -> None:
             if selected_name:
                 self.run_worker(
-                    self._async_add_to_playlist(selected_name, active_song),
+                    self._async_add_to_playlist(selected_name, target_song),
                     exclusive=False,
                 )
 
@@ -170,3 +181,32 @@ class NavigationMixin(MessagePump):
                     self.theme = new_settings["theme"]
 
         self.push_screen(Configurations(config=self.config_service.config), check_settings)
+
+    def action_focus_search(self) -> None:
+        """Focus the header search box and select any existing text."""
+        with contextlib.suppress(NoMatches):
+            search_box = self.query_one("#search-box", Input)
+            search_box.focus()
+            search_box.action_select_all()
+
+    def action_go_home(self) -> None:
+        """Switch to HomeView and move focus to the sidebar menu."""
+        self._show_main_content("home-view")
+        with contextlib.suppress(NoMatches):
+            self.query_one("#menu-list", ListView).focus()
+
+    def action_open_settings(self) -> None:
+        """Open the Configurations modal via keyboard shortcut."""
+        self._handle_settings(None)
+
+    def action_show_help(self) -> None:
+        """Open the keyboard shortcuts HelpModal."""
+        self.push_screen(HelpModal())
+
+    def action_back_from_search(self) -> None:
+        """Return to dashboard when in SearchView or when search input is focused."""
+        focused = getattr(self, "focused", None)
+        if self.active_view == "search-view" or (focused is not None and focused.id == "search-box"):
+            self.active_view = "dashboard-view"
+            with contextlib.suppress(NoMatches):
+                self.query_one("#menu-list", ListView).focus()

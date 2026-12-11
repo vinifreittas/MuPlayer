@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
 $Repo = "vinifreittas/MuPlayer"
 $ReleaseBaseUrl = "https://github.com/$Repo/releases/latest/download"
@@ -52,34 +52,46 @@ Write-Info "`nInstalling pre-commit hooks..."
 if ($LASTEXITCODE -ne 0) { Write-Fail "pre-commit install failed." }
 Write-Success "Pre-commit hooks installed"
 
-# 4. Ensure audio engine (libmpv)
-$HasAudio = (Test-Path (Join-Path $LibsDir $LibMpvName)) -or
-            [bool](Get-Command mpv -ErrorAction SilentlyContinue) -or
-            [bool](Get-Command vlc -ErrorAction SilentlyContinue)
+$LibMpvAsset = "libmpv-windows-x86_64.dll"
 
-if ($HasAudio) {
-    Write-Success "Audio engine (mpv/vlc) already available"
-} else {
-    Write-Info "`nDownloading $LibMpvName to $LibsDir..."
-    New-Item -ItemType Directory -Force -Path $LibsDir | Out-Null
-    Invoke-WebRequest -Uri "$ReleaseBaseUrl/$LibMpvName" -OutFile (Join-Path $LibsDir $LibMpvName) -UseBasicParsing
-    Write-Success "Installed $LibMpvName"
+function Install-Asset($AssetName, $DestPath) {
+    $TempFile = [System.IO.Path]::GetTempFileName()
+    try {
+        Invoke-WebRequest -Uri "$ReleaseBaseUrl/$AssetName" -OutFile $TempFile -UseBasicParsing
+        if ((Get-Item $TempFile).Length -le 0) {
+            Write-Fail "Downloaded empty asset for $AssetName."
+        }
+        Move-Item -Force -Path $TempFile -Destination $DestPath
+    } finally {
+        if (Test-Path $TempFile) { Remove-Item -Force $TempFile -ErrorAction SilentlyContinue }
+    }
 }
 
-# 5. Ensure JS runtime (qjs)
-$HasJs = (Test-Path (Join-Path $BinDir "qjs.exe")) -or
-         [bool](Get-Command qjs  -ErrorAction SilentlyContinue) -or
-         [bool](Get-Command node -ErrorAction SilentlyContinue) -or
-         [bool](Get-Command deno -ErrorAction SilentlyContinue) -or
-         [bool](Get-Command bun  -ErrorAction SilentlyContinue)
+# 4. Ensure official repo-managed assets (libmpv + qjs)
+$HasAudio = Test-Path (Join-Path $LibsDir $LibMpvName)
+$HasJs    = Test-Path (Join-Path $BinDir "qjs.exe")
 
-if ($HasJs) {
-    Write-Success "JavaScript runtime already available"
+if (-not $HasAudio -or -not $HasJs) {
+    if (-not $HasAudio) {
+        Write-Info "`nDownloading $LibMpvAsset to $LibsDir..."
+        New-Item -ItemType Directory -Force -Path $LibsDir | Out-Null
+        Install-Asset $LibMpvAsset (Join-Path $LibsDir $LibMpvName)
+        Write-Success "Installed $LibMpvName"
+    } else {
+        Write-Success "Official libmpv already installed in $LibsDir"
+    }
+
+    if (-not $HasJs) {
+        Write-Info "`nDownloading $QjsAsset to $BinDir..."
+        New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
+        Install-Asset $QjsAsset (Join-Path $BinDir "qjs.exe")
+        Write-Success "Installed qjs.exe"
+    } else {
+        Write-Success "Official qjs already installed in $BinDir"
+    }
 } else {
-    Write-Info "`nDownloading $QjsAsset to $BinDir..."
-    New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-    Invoke-WebRequest -Uri "$ReleaseBaseUrl/$QjsAsset" -OutFile (Join-Path $BinDir "qjs.exe") -UseBasicParsing
-    Write-Success "Installed qjs.exe"
+    Write-Success "Official libmpv already installed in $LibsDir"
+    Write-Success "Official qjs already installed in $BinDir"
 }
 
 Write-Host ""

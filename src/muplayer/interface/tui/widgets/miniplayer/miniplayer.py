@@ -41,6 +41,9 @@ class MiniPlayer(Horizontal):
     class ToggleRepeat(Message):
         """DT-11: Fired when the repeat button is pressed. Replaces direct app.action_* call."""
 
+    class OpenQueue(Message):
+        """Fired when the queue button is pressed."""
+
     def compose(self) -> ComposeResult:
         with Horizontal(id="now-playing"):
             yield Label("💿", id="track-art")
@@ -63,8 +66,13 @@ class MiniPlayer(Horizontal):
                 yield Label("🔊", id="volume-icon")
                 yield ProgressBar(total=100, show_bar=True, show_percentage=False, show_eta=False, id="volume-bar")
             with Horizontal(id="repeat-shuffle"):
+                yield Button("≡", id="queue-btn", classes="icon-btn")
                 yield Button("🔁", id="repeat-btn", classes="icon-btn")
                 yield Button("🔀", id="shuffle-btn", classes="icon-btn")
+
+    def on_mount(self) -> None:
+        for btn in self.query(Button):
+            btn.can_focus = False
 
     def update_translations(self) -> None:
         """Update fallback track title when language changes if no song is playing."""
@@ -125,3 +133,7 @@ class MiniPlayer(Horizontal):
     def _on_repeat_press(self) -> None:
         """DT-11: Post message instead of calling self.app.action_toggle_repeat() directly."""
         self.post_message(self.ToggleRepeat())
+
+    @on(Button.Pressed, "#queue-btn")
+    def _on_queue_press(self) -> None:
+        self.post_message(self.OpenQueue())

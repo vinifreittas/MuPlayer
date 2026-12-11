@@ -1,8 +1,10 @@
 import contextlib
 from pathlib import Path
+from typing import ClassVar
 
 from textual import on
 from textual.app import ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.message import Message
@@ -18,6 +20,7 @@ class SongList(Vertical):
     """Isolated Widget responsible for listing the tracks of the selected playlist."""
 
     DEFAULT_CSS = (Path(__file__).parent / "song_list.tcss").read_text(encoding="utf-8")
+    BINDINGS: ClassVar = [Binding("delete", "remove_highlighted_song", "Remove")]
 
     songs = reactive[list[Song]]([])
     title: reactive[str] = reactive("")
@@ -25,10 +28,11 @@ class SongList(Vertical):
     playlist_name: reactive[str | None] = reactive(None)
 
     class SongSelected(Message):
-        def __init__(self, song: Song, context_songs: list[Song]):
+        def __init__(self, song: Song, context_songs: list[Song], *, is_playlist: bool = False):
             super().__init__()
             self.song = song
             self.context_songs = context_songs
+            self.is_playlist = is_playlist
 
     class PlayAll(Message):
         def __init__(self, context_songs: list[Song]):
@@ -94,7 +98,7 @@ class SongList(Vertical):
     @on(ListView.Selected, ".song-items")
     def _on_song_click(self, event: ListView.Selected) -> None:
         if isinstance(event.item, SongItem):
-            self.post_message(self.SongSelected(event.item.song, self.songs))
+            self.post_message(self.SongSelected(event.item.song, self.songs, is_playlist=bool(self.playlist_name)))
 
     @on(Button.Pressed, "#play-all-btn")
     def _on_play_all_press(self) -> None:
@@ -110,3 +114,19 @@ class SongList(Vertical):
     def _on_delete_playlist_press(self) -> None:
         if self.playlist_name:
             self.post_message(self.DeletePlaylistRequested(self.playlist_name))
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "remove_highlighted_song":
+            with contextlib.suppress(NoMatches):
+                return bool(self.playlist_name) and self.query_one("#song-playlist", ListView).has_focus
+            return False
+        return True
+
+    def action_remove_highlighted_song(self) -> None:
+        """Remove the currently highlighted song when viewing a user playlist."""
+        if not self.playlist_name:
+            return
+        with contextlib.suppress(NoMatches):
+            lv = self.query_one("#song-playlist", ListView)
+            if lv.has_focus and isinstance(lv.highlighted_child, SongItem):
+                self.post_message(self.RemoveSongRequested(self.playlist_name, lv.highlighted_child.song_idx - 1))

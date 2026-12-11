@@ -5,13 +5,14 @@ import sys
 import typer
 
 from muplayer.infrastructure.system import (
-    check_engines,
     check_terminal_support,
-    detect_js_runtime,
     get_cache_dir,
     get_data_dir,
-    get_engine_version,
+    get_libmpv_version,
+    get_local_js_runtime,
+    get_local_libmpv_path,
     get_log_dir,
+    get_qjs_version,
     get_terminal_dimensions,
     get_version,
 )
@@ -87,39 +88,40 @@ def doctor_cmd() -> None:
     console.print(term_table)
     console.print()
 
-    # Table 3: Audio Engines
-    eng_table = Table(title="Audio Playback Engines", show_header=True, header_style="bold magenta")
+    # Table 3: Audio Engine (Repo-Managed libmpv)
+    eng_table = Table(title="Audio Playback Engine", show_header=True, header_style="bold magenta")
     eng_table.add_column("Engine", style="cyan")
     eng_table.add_column("Installed", style="bold")
     eng_table.add_column("Version / Path", style="dim")
 
-    engines = check_engines()
-    for engine_name in ["mpv", "vlc"]:
-        path = engines[engine_name]
-        if path:
-            version_info = get_engine_version(engine_name) or path
-            eng_table.add_row(engine_name.upper(), "[green]YES[/green]", f"{version_info} ({path})")
-        else:
-            eng_table.add_row(engine_name.upper(), "[red]NO[/red]", "Not found on system PATH")
+    libmpv_path = get_local_libmpv_path()
+    if libmpv_path:
+        libmpv_ver = get_libmpv_version(libmpv_path)
+        details = f"{libmpv_ver} ({libmpv_path})" if libmpv_ver else libmpv_path
+        eng_table.add_row("LIBMPV", "[green]YES[/green]", details)
+    else:
+        eng_table.add_row("LIBMPV", "[red]NO[/red]", "Not found in MuPlayer libs directory")
 
     console.print(eng_table)
     console.print()
 
-    # Table 4: Streaming & Extraction Environment
+    # Table 4: Streaming & Extraction Environment (Repo-Managed qjs)
     js_table = Table(title="Streaming & JS Extractor Environment", show_header=True, header_style="bold magenta")
     js_table.add_column("Component", style="cyan")
     js_table.add_column("Status", style="bold")
     js_table.add_column("Details", style="dim")
 
-    js_runtime = detect_js_runtime()
-    if js_runtime:
-        runtime_name = next(iter(js_runtime.keys()))
-        js_table.add_row("JavaScript Engine", "[green]PASS[/green]", f"Detected active runtime: '{runtime_name}'")
+    js_runtime = get_local_js_runtime()
+    qjs_path = js_runtime["quickjs"]["path"] if js_runtime and "quickjs" in js_runtime else None
+    if qjs_path:
+        qjs_ver = get_qjs_version(qjs_path)
+        js_details = f"{qjs_ver} ({qjs_path})" if qjs_ver else qjs_path
+        js_table.add_row("QJS (QuickJS)", "[green]PASS[/green]", js_details)
     else:
         js_table.add_row(
-            "JavaScript Engine",
+            "QJS (QuickJS)",
             "[red]FAIL[/red]",
-            "No JS runtime (quickjs, node, deno, or bun) found on PATH",
+            "Not found in MuPlayer bin directory (run 'muplayer update' or installer)",
         )
 
     console.print(js_table)
@@ -140,8 +142,8 @@ def doctor_cmd() -> None:
 
     # Summary
     is_term_ok, term_err = check_terminal_support()
-    has_engine = bool(engines["mpv"] or engines["vlc"])
-    has_js = js_runtime is not None
+    has_engine = libmpv_path is not None
+    has_js = qjs_path is not None
 
     if is_term_ok and has_engine and has_js:
         console.print("[bold green]✓ Everything looks good! MuPlayer is ready to run.[/bold green]\n")
@@ -149,13 +151,10 @@ def doctor_cmd() -> None:
         console.print("[bold red]✗ System configuration issue detected:[/bold red]")
         if not has_engine:
             console.print(
-                "  - Missing audio engine ('mpv' or 'vlc'). Re-run the MuPlayer installer or install mpv/vlc."
+                "  - Missing official 'libmpv' asset. Run 'muplayer update' or re-run the MuPlayer installer."
             )
         if not has_js:
-            console.print(
-                "  - Missing JavaScript runtime ('quickjs', 'node', 'deno', or 'bun'). "
-                "Re-run the MuPlayer installer or install one."
-            )
+            console.print("  - Missing official 'qjs' runtime. Run 'muplayer update' or re-run the MuPlayer installer.")
         if not is_term_ok:
             console.print(f"  - Terminal issue: {term_err}")
         console.print()

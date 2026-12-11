@@ -134,39 +134,83 @@ def test_cli_log_invalid_index(tmp_path):
 
 
 def test_validate_environment_checks():
-    """Validates _validate_environment pre-flight checks without the force parameter."""
+    """Validates _validate_environment pre-flight checks for repo-managed libmpv and qjs."""
     import typer
 
-    # Fails when no audio engines are available.
+    # Fails when repo libmpv is missing.
     with pytest.raises(typer.Exit):
         _validate_environment(
-            engines={"mpv": None, "vlc": None},
+            libmpv_path=None,
             check_terminal=lambda: (True, None),
-            detect_js=lambda: True,
+            js_runtime={"quickjs": {"path": "/fake/bin/qjs"}},
         )
 
     # Fails when the terminal is not compatible.
     with pytest.raises(typer.Exit):
         _validate_environment(
-            engines={"mpv": "/path/libmpv.so", "vlc": None},
+            libmpv_path="/fake/libs/libmpv.so.2",
             check_terminal=lambda: (False, "Non-interactive dumb terminal"),
-            detect_js=lambda: True,
+            js_runtime={"quickjs": {"path": "/fake/bin/qjs"}},
         )
 
-    # Fails when the JS runtime is not found.
+    # Fails when repo qjs is missing.
     with pytest.raises(typer.Exit):
         _validate_environment(
-            engines={"mpv": "/path/libmpv.so", "vlc": None},
+            libmpv_path="/fake/libs/libmpv.so.2",
             check_terminal=lambda: (True, None),
-            detect_js=lambda: False,
+            js_runtime=None,
         )
 
     # Succeeds when everything is available.
     _validate_environment(
-        engines={"mpv": "/path/libmpv.so", "vlc": None},
+        libmpv_path="/fake/libs/libmpv.so.2",
         check_terminal=lambda: (True, None),
-        detect_js=lambda: True,
+        js_runtime={"quickjs": {"path": "/fake/bin/qjs"}},
     )
+
+
+def test_doctor_cmd_reports_repo_assets_only():
+    """Validates 'muplayer doctor' reports repo-managed LIBMPV and QJS without VLC or Node."""
+    with (
+        patch("muplayer.interface.cli.commands.doctor.get_local_libmpv_path", return_value="/fake/libs/libmpv.so.2"),
+        patch("muplayer.interface.cli.commands.doctor.get_libmpv_version", return_value="mpv 0.39.0"),
+        patch(
+            "muplayer.interface.cli.commands.doctor.get_local_js_runtime",
+            return_value={"quickjs": {"path": "/fake/bin/qjs"}},
+        ),
+        patch("muplayer.interface.cli.commands.doctor.get_qjs_version", return_value="QuickJS 2025-04-26"),
+        patch("muplayer.interface.cli.commands.doctor.check_terminal_support", return_value=(True, None)),
+    ):
+        result = runner.invoke(cli, ["doctor"])
+
+    assert result.exit_code == 0
+    assert "LIBMPV" in result.output
+    assert "QJS" in result.output
+    assert "mpv 0.39.0" in result.output
+    assert "QuickJS 2025-04-26" in result.output
+    assert "Everything looks good" in result.output
+    assert "VLC" not in result.output
+    assert "node" not in result.output.lower()
+
+
+def test_doctor_cmd_handles_version_fallback():
+    """Validates 'muplayer doctor' passes and shows lib_path when get_libmpv_version returns None."""
+    with (
+        patch("muplayer.interface.cli.commands.doctor.get_local_libmpv_path", return_value="/fake/libs/libmpv.so.2"),
+        patch("muplayer.interface.cli.commands.doctor.get_libmpv_version", return_value=None),
+        patch(
+            "muplayer.interface.cli.commands.doctor.get_local_js_runtime",
+            return_value={"quickjs": {"path": "/fake/bin/qjs"}},
+        ),
+        patch("muplayer.interface.cli.commands.doctor.get_qjs_version", return_value=None),
+        patch("muplayer.interface.cli.commands.doctor.check_terminal_support", return_value=(True, None)),
+    ):
+        result = runner.invoke(cli, ["doctor"])
+
+    assert result.exit_code == 0
+    assert "LIBMPV" in result.output
+    assert "/fake/libs/libmpv.so.2" in result.output
+    assert "Everything looks good" in result.output
 
 
 def test_setup_logging_emits_jsonl(tmp_path):

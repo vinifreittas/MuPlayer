@@ -41,7 +41,9 @@ class SongItem(ListItem):
             yield Label(self.song.artist, classes="song-artist")
             yield Label(format_time(self.song.duration), classes="song-duration")
             if self.removable:
-                yield Button("🗑", classes="remove-song-btn")
+                btn = Button("🗑", classes="remove-song-btn")
+                btn.can_focus = False
+                yield btn
 
     @on(Button.Pressed, ".remove-song-btn")
     def _on_remove_press(self, event: Button.Pressed) -> None:

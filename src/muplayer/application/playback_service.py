@@ -37,6 +37,10 @@ class PlaybackService:
         return self._queue.songs
 
     @property
+    def current_index(self) -> int:
+        return self._queue.current_index
+
+    @property
     def is_playing(self) -> bool:
         return self._is_playing
 
@@ -93,6 +97,43 @@ class PlaybackService:
         self._is_loading = True
         self._current_position = 0
         return selected
+
+    def play_next(self, song: Song) -> tuple[int, bool]:
+        """Inserts song right after current track. Returns (index, should_start_playback)."""
+        was_empty = not self._queue.songs or self._queue.current_index < 0
+        idx = self._queue.play_next(song)
+        return idx, was_empty
+
+    def add_to_queue(self, song: Song) -> tuple[int, bool]:
+        """Appends song to end of queue. Returns (index, should_start_playback)."""
+        was_empty = not self._queue.songs or self._queue.current_index < 0
+        idx = self._queue.add_to_queue(song)
+        return idx, was_empty
+
+    def remove_from_queue(self, index: int) -> tuple[bool, Song | None]:
+        """Removes track at index. Returns (active_changed, new_active_song)."""
+        _, active_changed = self._queue.remove_at(index)
+        if active_changed and self._queue.active_song is None:
+            self.audio_player.pause()
+            self._is_playing = False
+            self._is_loading = False
+            self._current_position = 0
+        return active_changed, self._queue.active_song
+
+    def move_queue_item(self, from_index: int, to_index: int) -> bool:
+        """Moves a track within the queue."""
+        return self._queue.move_item(from_index, to_index)
+
+    def clear_queue(self, *, keep_active: bool = True) -> None:
+        """Clears upcoming tracks or the entire queue."""
+        if keep_active and self._queue.active_song is not None:
+            self._queue.clear_upcoming()
+        else:
+            self._queue.clear()
+            self.audio_player.pause()
+            self._is_playing = False
+            self._is_loading = False
+            self._current_position = 0
 
     # ------------------------------------------------------------------
     # Playback & Stream Resolution

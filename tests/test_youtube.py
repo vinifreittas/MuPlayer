@@ -57,5 +57,5 @@ def test_falls_back_to_js_runtime_on_download_error():
 
 
 def test_requires_js_runtime_on_init():
-    with pytest.raises(ValueError, match="JavaScript runtime"):
+    with pytest.raises(ValueError, match="QuickJS runtime"):
         YouTubeMediaProvider(js_runtime={})

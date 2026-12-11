@@ -32,6 +32,17 @@ class Header(Horizontal):
         yield Input(placeholder=t("search_placeholder"), id="search-box")
         yield Label(t("settings_btn"), id="settings-btn")
 
+    def on_mount(self) -> None:
+        with contextlib.suppress(NoMatches):
+            self.query_one("#settings-btn", Label).can_focus = True
+
+    def on_key(self, event: events.Key) -> None:
+        if event.key == "enter":
+            with contextlib.suppress(NoMatches):
+                if self.app.focused is self.query_one("#settings-btn", Label):
+                    event.stop()
+                    self.post_message(self.SettingsCalled())
+
     def update_translations(self) -> None:
         """Update static label texts to match current locale."""
         with contextlib.suppress(NoMatches):

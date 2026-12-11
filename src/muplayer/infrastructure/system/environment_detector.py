@@ -1,14 +1,11 @@
+import contextlib
+import ctypes
 import importlib.metadata
 import shutil
 import subprocess
 import sys
-from ctypes.util import find_library
-from pathlib import Path
 
 from muplayer.infrastructure.system.paths import get_bin_dir, get_libs_dir
-
-# Supported JS runtimes by yt-dlp, in preferred detection order.
-_JS_RUNTIME_CANDIDATES: list[str] = ["quickjs", "qjs", "node", "deno", "bun"]
 
 
 def get_version() -> str:
@@ -19,45 +16,59 @@ def get_version() -> str:
         return "0.0.1 (local/dev)"
 
 
-def _check_local_lib(engine_name: str) -> str | None:
-    """Checks for engine shared library files in the user's local libs directory."""
+def get_local_libmpv_path() -> str | None:
+    """Resolves the repo-managed libmpv shared library inside get_libs_dir()."""
     libs_dir = get_libs_dir()
-    patterns = {
-        "mpv": ["*mpv*.dll", "*mpv*.so*", "*mpv*.dylib"],
-        "vlc": ["*vlc*.dll", "*vlc*.so*", "*vlc*.dylib"],
-    }
-    for pattern in patterns.get(engine_name, []):
-        matches = list(libs_dir.glob(pattern))
+    for pattern in ("*mpv*.dll", "*mpv*.so*", "*mpv*.dylib"):
+        matches = sorted(libs_dir.glob(pattern))
         if matches:
             return str(matches[0])
     return None
 
 
-def check_engines() -> dict[str, str | None]:
-    """Checks if mpv or vlc shared libraries are present on the system or in user libs dir."""
-    return {
-        "mpv": find_library("mpv") or _check_local_lib("mpv"),
-        "vlc": find_library("vlc") or _check_local_lib("vlc"),
-    }
+def get_local_js_runtime() -> dict[str, dict[str, str]] | None:
+    """Resolves the repo-managed qjs binary inside get_bin_dir()."""
+    bin_dir = get_bin_dir()
+    for candidate in ("qjs", "qjs.exe"):
+        path = bin_dir / candidate
+        if path.is_file():
+            return {"quickjs": {"path": str(path)}}
+    return None
 
 
-def get_engine_version(engine_name: str) -> str | None:
-    """Helper to retrieve version string of installed engine."""
-    binary = shutil.which(engine_name)
-    if not binary:
+def get_libmpv_version(lib_path: str) -> str | None:
+    """Reads the libmpv version string via python-mpv after preloading lib_path."""
+    player = None
+    try:
+        ctypes.CDLL(lib_path)
+        import mpv
+
+        player = mpv.MPV(video=False)
+        version = getattr(player, "mpv_version", None)
+        return str(version) if version else None
+    except Exception:
         return None
+    finally:
+        if player is not None:
+            with contextlib.suppress(Exception):
+                player.terminate()
+
+
+def get_qjs_version(qjs_path: str) -> str | None:
+    """Reads the QuickJS version string by executing qjs --version."""
     try:
         res = subprocess.run(
-            [binary, "--version"],
+            [qjs_path, "--version"],
             capture_output=True,
             text=True,
             timeout=3,
             check=False,
         )
         output = (res.stdout or res.stderr or "").strip()
-        return output.splitlines()[0] if output else "Installed"
+        lines = [line.strip() for line in output.splitlines() if line.strip()]
+        return lines[0] if lines else None
     except Exception:
-        return "Installed"
+        return None
 
 
 def check_terminal_support() -> tuple[bool, str | None]:
@@ -85,27 +96,3 @@ def get_terminal_dimensions() -> tuple[int, int]:
     """Returns current terminal dimensions as (columns, lines)."""
     cols, lines = shutil.get_terminal_size()
     return cols, lines
-
-
-def detect_js_runtime() -> dict[str, dict] | None:
-    """Detects the first available JavaScript runtime on PATH or local bin directory.
-
-    Probes candidates in order: quickjs → qjs → node → deno → bun.
-    Returns a yt-dlp-compatible ``js_runtimes`` dict, e.g. ``{'quickjs': {'path': '/path/to/qjs'}}``,
-    or ``None`` if none is found.
-    """
-    bin_dir = get_bin_dir()
-    for runtime in _JS_RUNTIME_CANDIDATES:
-        path = shutil.which(runtime)
-        if path:
-            key = "quickjs" if runtime in ("quickjs", "qjs") else runtime
-            return {key: {"path": path}}
-
-        # Check local user bin directory
-        for ext in ("", ".exe"):
-            local_bin = Path(bin_dir) / f"{runtime}{ext}"
-            if local_bin.is_file():
-                key = "quickjs" if runtime in ("quickjs", "qjs") else runtime
-                return {key: {"path": str(local_bin)}}
-
-    return None

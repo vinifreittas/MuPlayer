@@ -1,0 +1,125 @@
+QueueModal {
+    align: center middle;
+    background: transparent;
+}
+
+QueueModal #queue-dialog {
+    width: 72;
+    max-width: 90%;
+    height: 80%;
+    max-height: 22;
+    padding: 1 2;
+    background: $surface;
+    border: tall $primary;
+}
+
+QueueModal #queue-header {
+    width: 100%;
+    height: 1;
+    margin-bottom: 1;
+}
+
+QueueModal #queue-title {
+    width: 1fr;
+    text-style: bold;
+    color: $text;
+}
+
+QueueModal #queue-count {
+    width: auto;
+    color: $text-muted;
+}
+
+QueueModal #queue-empty-label {
+    width: 100%;
+    height: 1fr;
+    content-align: center middle;
+    color: $text-muted;
+    text-style: italic;
+}
+
+QueueModal #queue-list {
+    width: 100%;
+    height: 1fr;
+    background: transparent;
+    border: solid $surface-lighten-1;
+    margin-bottom: 1;
+}
+
+QueueModal ListItem.queue-item {
+    height: 1;
+    padding: 0 1;
+    background: transparent;
+}
+
+QueueModal ListItem.queue-item-active {
+    color: $primary;
+    text-style: bold;
+}
+
+QueueModal .queue-item-row {
+    width: 100%;
+    height: 1;
+}
+
+QueueModal .queue-item-marker {
+    width: 2;
+    color: $primary;
+}
+
+QueueModal .queue-item-label {
+    width: 1fr;
+}
+
+QueueModal .queue-item-duration {
+    width: 6;
+    content-align: right middle;
+    color: $text-muted;
+}
+
+QueueModal #queue-actions {
+    width: 100%;
+    height: 3;
+    align: left middle;
+}
+
+QueueModal #queue-actions-spacer {
+    width: 1fr;
+}
+
+QueueModal Button.queue-btn,
+QueueModal Button.queue-btn:focus {
+    min-width: 8;
+    height: 3;
+    margin-right: 1;
+    background: $surface-lighten-1;
+    color: $text;
+    text-style: bold;
+    border: none;
+    border-top: none;
+    border-bottom: none;
+}
+
+QueueModal Button.queue-btn:hover {
+    background: $surface-lighten-2;
+    border-top: none;
+    border-bottom: none;
+}
+
+QueueModal Button#queue-clear-btn,
+QueueModal Button#queue-clear-btn:focus {
+    background: $error;
+    color: $background;
+    border-top: none;
+    border-bottom: none;
+}
+
+QueueModal Button#queue-clear-btn:hover {
+    background: $error-lighten-1;
+    border-top: none;
+    border-bottom: none;
+}
+
+QueueModal Button#queue-close-btn {
+    margin-right: 0;
+}

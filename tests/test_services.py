@@ -51,3 +51,34 @@ def test_config_service_updates_and_volume():
     # Updating settings with side-effect (language) and theme
     config_service.update(language="pt", search_limit=25, theme="nord")
     mock_config_port.update.assert_called_with(language="pt", search_limit=25, theme="nord")
+
+
+def test_playback_service_queue_operations():
+    """Validates queue insertion, reordering, removal, and clearing on PlaybackService."""
+    service = PlaybackService(audio_player=MagicMock(), media_provider=MagicMock())
+    s1 = Song(title="S1", artist="A1", source="u1")
+    s2 = Song(title="S2", artist="A2", source="u2")
+
+    idx, should_start = service.add_to_queue(s1)
+    assert (idx, should_start) == (0, True)
+    assert service.current_index == 0
+
+    idx2, should_start2 = service.play_next(s2)
+    assert (idx2, should_start2) == (1, False)
+    assert service.current_queue == [s1, s2]
+
+    assert service.move_queue_item(1, 0) is True
+    assert service.current_queue == [s2, s1]
+    assert service.current_index == 1
+
+    active_changed, new_active = service.remove_from_queue(1)
+    assert active_changed is True
+    assert new_active == s2
+
+    service.clear_queue(keep_active=True)
+    assert service.current_queue == [s2]
+
+    active_changed_last, new_active_last = service.remove_from_queue(0)
+    assert active_changed_last is True
+    assert new_active_last is None
+    assert service.current_index == -1

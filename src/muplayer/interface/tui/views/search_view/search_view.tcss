@@ -18,7 +18,11 @@ SearchView ListView > SongItem.-hover {
     background: $surface-lighten-1;
 }
 
-SearchView ListView > SongItem.-highlight,
+SearchView ListView > SongItem.-highlight {
+    background: $surface-lighten-1;
+}
+
 SearchView ListView:focus > SongItem.-highlight {
     background: $surface-lighten-2;
+    text-style: bold;
 }
