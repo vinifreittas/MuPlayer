@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 44" width="900" height="44" role="img" aria-label="Animated Rosé Pine audio spectrum">
+  <defs>
+    <linearGradient id="rp-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ea9a97" />
+      <stop offset="50%" stop-color="#c4a7e7" />
+      <stop offset="100%" stop-color="#9ccfd8" />
+    </linearGradient>
+    <style>
+      .bar { fill: url(#rp-grad); rx: 2px; transform-origin: center; animation: pulse 1.6s ease-in-out infinite; }
+      .b1 { animation-delay: 0.00s; } .b2 { animation-delay: 0.15s; } .b3 { animation-delay: 0.30s; }
+      .b4 { animation-delay: 0.45s; } .b5 { animation-delay: 0.60s; } .b6 { animation-delay: 0.75s; }
+      .b7 { animation-delay: 0.90s; } .b8 { animation-delay: 1.05s; } .b9 { animation-delay: 1.20s; }
+      @keyframes pulse {
+        0%, 100% { transform: scaleY(0.32); opacity: 0.65; }
+        50% { transform: scaleY(1); opacity: 1; }
+      }
+      .line { stroke: url(#rp-grad); stroke-width: 1; opacity: 0.35; }
+    </style>
+  </defs>
+  <line x1="20" y1="22" x2="355" y2="22" class="line" />
+  <line x1="545" y1="22" x2="880" y2="22" class="line" />
+  <g>
+    <rect x="370" y="12" width="4" height="20" class="bar b1" />
+    <rect x="380" y="8"  width="4" height="28" class="bar b2" />
+    <rect x="390" y="14" width="4" height="16" class="bar b3" />
+    <rect x="400" y="6"  width="4" height="32" class="bar b4" />
+    <rect x="410" y="10" width="4" height="24" class="bar b5" />
+    <rect x="420" y="4"  width="4" height="36" class="bar b6" />
+    <rect x="430" y="11" width="4" height="22" class="bar b7" />
+    <rect x="440" y="6"  width="4" height="32" class="bar b8" />
+    <rect x="450" y="3"  width="4" height="38" class="bar b9" />
+    <rect x="460" y="7"  width="4" height="30" class="bar b8" />
+    <rect x="470" y="12" width="4" height="20" class="bar b7" />
+    <rect x="480" y="5"  width="4" height="34" class="bar b6" />
+    <rect x="490" y="10" width="4" height="24" class="bar b5" />
+    <rect x="500" y="7"  width="4" height="30" class="bar b4" />
+    <rect x="510" y="13" width="4" height="18" class="bar b3" />
+    <rect x="520" y="9"  width="4" height="26" class="bar b2" />
+    <rect x="530" y="13" width="4" height="18" class="bar b1" />
+  </g>
+</svg>
