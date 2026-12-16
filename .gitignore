@@ -80,3 +80,6 @@ Thumbs.db
 
 # Local planning & spec scratch docs
 docs/superpowers/
+
+# Extras
+/graphify-out
