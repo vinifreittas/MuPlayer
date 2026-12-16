@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import logging
 from typing import Any, ClassVar
@@ -14,7 +15,8 @@ from muplayer.application.config_service import ConfigService
 from muplayer.application.library_service import LibraryService
 from muplayer.application.playback_service import PlaybackService
 from muplayer.application.search_service import SearchService
-from muplayer.infrastructure.i18n import set_locale
+from muplayer.infrastructure.i18n import set_locale, t
+from muplayer.infrastructure.system.package_updater import check_for_updates_cached
 from muplayer.interface.tui.mixins import NavigationMixin, PlaybackMixin, SearchMixin
 from muplayer.interface.tui.modals import TerminalTooSmallScreen
 from muplayer.interface.tui.views import DiscoverView, HomeView, SearchView
@@ -63,6 +65,7 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
         library_service: LibraryService,
         search_service: SearchService,
         config_service: ConfigService,
+        cache: Any = None,
         *args: Any,
         **kwargs: Any,
     ) -> None:
@@ -71,6 +74,7 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
         self.library_service = library_service
         self.search_service = search_service
         self.config_service = config_service
+        self.cache = cache
         self.update_timer = None
 
     def compose(self) -> ComposeResult:
@@ -107,6 +111,30 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
 
         self.update_timer = self.set_interval(1.0, self._update_playback_progress, pause=True)
         self._check_terminal_size(self.size.width, self.size.height)
+
+        if self.config_service.config.check_updates is True:
+            self.run_worker(self._check_for_updates_on_startup(), exclusive=False)
+
+    async def _check_for_updates_on_startup(self) -> None:
+        """Checks for available updates in a background thread without blocking startup."""
+        try:
+            is_available, _installed_sha, latest_sha, error = await asyncio.to_thread(
+                check_for_updates_cached, self.cache
+            )
+        except Exception as e:
+            logger.debug("Background update check failed: %s", e)
+            return
+
+        if error:
+            logger.debug("Background update check skipped: %s", error)
+            return
+
+        if is_available and latest_sha:
+            self.notify(
+                t("update_available_notification", latest=latest_sha[:7]),
+                severity="information",
+                timeout=8,
+            )
 
     def on_descendant_focus(self, event: events.DescendantFocus) -> None:
         """Auto-highlight the first item when tabbing into a non-empty ListView."""

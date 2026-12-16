@@ -64,6 +64,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "config_search_limit": "Max Search Results:",
         "config_language": "Language / Idioma:",
         "config_theme": "Theme:",
+        "config_check_updates": "Check for updates on startup:",
         "config_close": "Close",
         # SelectPlaylistModal
         "modal_add_title": "🎵 Add to Playlist",
@@ -123,6 +124,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
             "Warning: You are not running inside a virtual environment.\n"
             "It is strongly recommended to run updates inside a venv."
         ),
+        "update_available_notification": "New update available ({latest}). Run 'muplayer update' to update.",
     },
     "pt": {
         # Playback
@@ -176,6 +178,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
         "config_search_limit": "Limite de Busca:",
         "config_language": "Idioma / Language:",
         "config_theme": "Tema:",
+        "config_check_updates": "Verificar atualizações ao iniciar:",
         "config_close": "Fechar",
         # SelectPlaylistModal
         "modal_add_title": "🎵 Adicionar à Playlist",
@@ -235,6 +238,7 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
             "Atenção: Você não está dentro de um ambiente virtual (venv).\n"
             "É altamente recomendado executar atualizações dentro de um venv."
         ),
+        "update_available_notification": "Nova atualização disponível ({latest}). Execute 'muplayer update' para atualizar.",
     },
 }
 

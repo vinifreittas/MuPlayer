@@ -4,7 +4,7 @@ from textual import events, on
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Input, Label, Select, Static
+from textual.widgets import Input, Label, Select, Static, Switch
 
 from muplayer.domain import AppConfig
 from muplayer.infrastructure.i18n import t
@@ -52,6 +52,11 @@ class Configurations(ModalScreen):
                 id="config-theme",
             )
 
+            # 4. Startup Update Check Toggle
+            with Horizontal(classes="toggle-container"):
+                yield Label(t("config_check_updates"))
+                yield Switch(value=self.app_config.check_updates, id="config-check-updates")
+
     @on(events.Click, "#config-close-btn")
     def _on_close_click(self) -> None:
         self.action_dismiss()
@@ -68,5 +73,6 @@ class Configurations(ModalScreen):
             "search_limit": max(1, min(search_limit_val, 50)),  # clamp between 1 and 50
             "language": self.query_one("#config-language", Select).value,
             "theme": str(theme_val) if theme_val else "textual-dark",
+            "check_updates": self.query_one("#config-check-updates", Switch).value,
         }
         self.dismiss(new_settings)

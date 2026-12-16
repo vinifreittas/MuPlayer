@@ -122,6 +122,7 @@ def main(
             library_service=LibraryService(storage),
             search_service=SearchService(youtube_provider, cache),
             config_service=config_service,
+            cache=cache,
         )
 
         async def _run_app(app: MuPlayer, storage: TortoiseStorageAdapter) -> None:

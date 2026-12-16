@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
+from typing import Any
 
 from muplayer import __github_repo__
 from muplayer.infrastructure.system.paths import get_bin_dir, get_libs_dir
@@ -16,6 +17,8 @@ from muplayer.infrastructure.system.paths import get_bin_dir, get_libs_dir
 _USER_AGENT = "MuPlayerUpdateChecker/1.0"
 _GITHUB_COMMIT_URL = f"https://api.github.com/repos/{__github_repo__}/commits/main"
 _RELEASE_DOWNLOAD_BASE = f"https://github.com/{__github_repo__}/releases/latest/download"
+_UPDATE_CACHE_KEY = "system:update_check"
+_DEFAULT_UPDATE_CACHE_TTL = 43200  # 12 hours
 
 _ASSET_MAP: dict[tuple[str, str], tuple[str, str, str]] = {
     ("linux", "x86_64"): ("libmpv-linux-x86_64.so.2", "qjs-linux-x86_64", "qjs"),
@@ -84,6 +87,28 @@ def check_for_updates() -> tuple[bool, str | None, str | None, str | None]:
 
     is_update_available = installed_sha != latest_sha
     return is_update_available, installed_sha, latest_sha, None
+
+
+def check_for_updates_cached(
+    cache: Any = None,
+    ttl_seconds: int = _DEFAULT_UPDATE_CACHE_TTL,
+) -> tuple[bool, str | None, str | None, str | None]:
+    """Checks for updates using diskcache to avoid hitting GitHub API on every launch."""
+    if cache is not None:
+        cached = cache.get(_UPDATE_CACHE_KEY)
+        if isinstance(cached, tuple) and len(cached) == 3:
+            is_available, cached_installed_sha, cached_latest_sha = cached
+            if cached_installed_sha and cached_installed_sha == get_installed_commit_sha():
+                return is_available, cached_installed_sha, cached_latest_sha, None
+
+    is_available, installed_sha, latest_sha, error = check_for_updates()
+    if cache is not None and error is None:
+        cache.set(
+            _UPDATE_CACHE_KEY,
+            (is_available, installed_sha, latest_sha),
+            expire=ttl_seconds,
+        )
+    return is_available, installed_sha, latest_sha, error
 
 
 def resolve_asset_names(system: str, machine: str) -> tuple[str, str, str]:
