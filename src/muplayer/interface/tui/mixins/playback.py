@@ -121,12 +121,10 @@ class PlaybackMixin(MessagePump):
             self.query_one(MiniPlayer).time_elapsed = seconds
 
     def watch_is_shuffling(self, is_shuffling: bool) -> None:
-        self.playback_service.is_shuffling = is_shuffling
         with contextlib.suppress(NoMatches):
             self.query_one(MiniPlayer).is_shuffling = is_shuffling
 
     def watch_is_repeating(self, is_repeating: bool) -> None:
-        self.playback_service.is_repeating = is_repeating
         with contextlib.suppress(NoMatches):
             self.query_one(MiniPlayer).is_repeating = is_repeating
 
@@ -160,10 +158,10 @@ class PlaybackMixin(MessagePump):
         self._handle_prev_track()
 
     def action_toggle_shuffle(self) -> None:
-        self.is_shuffling = not self.is_shuffling
+        self.is_shuffling = self.playback_service.toggle_shuffle()
 
     def action_toggle_repeat(self) -> None:
-        self.is_repeating = not self.is_repeating
+        self.is_repeating = self.playback_service.toggle_repeat()
 
     def action_open_queue(self) -> None:
         if isinstance(getattr(self, "screen", None), QueueModal):
@@ -205,7 +203,7 @@ class PlaybackMixin(MessagePump):
             )
 
     def _update_playback_progress(self) -> None:
-        current_time, should_advance = self.playback_service.update_progress()
+        current_time, should_advance = self.playback_service.sync_progress()
         self.current_time = current_time
 
         if should_advance:

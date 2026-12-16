@@ -96,7 +96,9 @@ class MuPlayer(PlaybackMixin, SearchMixin, NavigationMixin, App[None]):
         with contextlib.suppress(NoMatches):
             self.query_one(Sidebar).playlist_names = [p.name for p in playlists] if playlists else []
 
-        initial_vol = self.playback_service.set_volume(self.config_service.config.volume)
+        initial_vol = self.config_service.config.volume
+        if not self.playback_service.set_volume(initial_vol):
+            initial_vol = self.playback_service.get_volume()
         with contextlib.suppress(NoMatches):
             self.query_one(MiniPlayer).volume = initial_vol
 
