@@ -1,9 +1,7 @@
-import logging
+from typing import Any
 
 from muplayer.application.ports import StoragePort
 from muplayer.domain import Playlist, Song
-
-logger = logging.getLogger(__name__)
 
 
 class LibraryService:
@@ -28,33 +26,33 @@ class LibraryService:
             return None
         return await self.storage.get_playlist_by_name(name.strip())
 
-    async def create_playlist(self, name: str) -> tuple[bool, str, Playlist | None]:
+    async def create_playlist(self, name: str) -> tuple[bool, str, dict[str, Any], Playlist | None]:
         """Creates a new playlist if the name is valid and unused."""
         clean_name = name.strip() if name else ""
         if not clean_name:
-            return False, "Nome da playlist não pode ser vazio.", None
+            return False, "playlist_name_empty", {}, None
 
         existing = await self.storage.get_playlist_by_name(clean_name)
         if existing:
-            return False, f"Playlist '{clean_name}' já existe.", existing
+            return False, "playlist_already_exists", {"playlist": clean_name}, existing
 
         playlist = await self.storage.create_playlist(clean_name)
         if playlist:
-            return True, f"Playlist '{clean_name}' criada com sucesso.", playlist
-        return False, f"Falha ao criar playlist '{clean_name}'.", None
+            return True, "playlist_created", {"playlist": clean_name}, playlist
+        return False, "playlist_create_failed", {"playlist": clean_name}, None
 
-    async def delete_playlist(self, name: str) -> tuple[bool, str]:
+    async def delete_playlist(self, name: str) -> tuple[bool, str, dict[str, Any]]:
         """Deletes a playlist and its associations."""
         clean_name = name.strip() if name else ""
         if not clean_name:
-            return False, "Nome da playlist inválido."
+            return False, "playlist_invalid_name", {}
 
         success = await self.storage.delete_playlist(clean_name)
         if success:
-            return True, f"Playlist '{clean_name}' removida com sucesso."
-        return False, f"Playlist '{clean_name}' não encontrada ou falha ao remover."
+            return True, "playlist_deleted", {"playlist": clean_name}
+        return False, "playlist_delete_failed", {"playlist": clean_name}
 
-    async def add_song_to_playlist(self, playlist_name: str, song: Song) -> tuple[bool, str]:
+    async def add_song_to_playlist(self, playlist_name: str, song: Song) -> tuple[bool, str, dict[str, Any]]:
         """
         Adds a song to an existing playlist or creates one if it does not exist.
 
@@ -62,26 +60,22 @@ class LibraryService:
         """
         clean_name = playlist_name.strip() if playlist_name else ""
         if not clean_name:
-            return False, "Nome de playlist inválido."
+            return False, "playlist_invalid_name", {}
 
         existing = await self.storage.get_playlist_by_name(clean_name)
         if not existing:
             created = await self.storage.create_playlist(clean_name)
             if not created:
-                return False, f"Falha ao criar playlist '{clean_name}'."
-        else:
-            for s in existing.songs:
-                if s.source == song.source:
-                    from muplayer.infrastructure.i18n import t
-
-                    return False, t("song_already_in_playlist", playlist=clean_name)
+                return False, "playlist_create_failed", {"playlist": clean_name}
+        elif existing.contains_song(song):
+            return False, "song_already_in_playlist", {"playlist": clean_name}
 
         success = await self.storage.add_song_to_playlist(clean_name, song)
         if success:
-            return True, f"Música '{song.title}' adicionada à playlist '{clean_name}'."
-        return False, f"Falha ao adicionar à playlist '{clean_name}'."
+            return True, "song_added_to_playlist", {"title": song.title, "playlist": clean_name}
+        return False, "song_add_failed", {"playlist": clean_name}
 
-    async def remove_song_from_playlist(self, playlist_name: str, song_index: int) -> tuple[bool, str]:
+    async def remove_song_from_playlist(self, playlist_name: str, song_index: int) -> tuple[bool, str, dict[str, Any]]:
         """
         Removes the song at the specified playlist index.
 
@@ -89,12 +83,12 @@ class LibraryService:
         """
         clean_name = playlist_name.strip() if playlist_name else ""
         if not clean_name:
-            return False, "Nome de playlist inválido."
+            return False, "playlist_invalid_name", {}
 
         success = await self.storage.remove_song_from_playlist(clean_name, song_index)
         if success:
-            return True, f"Música removida da playlist '{clean_name}'."
-        return False, f"Falha ao remover música no índice {song_index} da playlist '{clean_name}'."
+            return True, "song_removed_from_playlist", {"playlist": clean_name}
+        return False, "song_remove_failed", {"index": song_index, "playlist": clean_name}
 
     async def add_to_history(self, song: Song) -> None:
         await self.storage.add_to_history(song)

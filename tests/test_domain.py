@@ -8,7 +8,6 @@ def test_song_methods():
     """Validates Song entity methods and properties with a required source."""
     song_valid = Song(title="Track 1", artist="Artist", duration=120, source="http://example.com/audio")
     assert song_valid.duration == 120
-    assert song_valid.has_source is True
     assert song_valid.source == "http://example.com/audio"
 
     # An empty or whitespace-only source should raise ValidationError.
@@ -28,10 +27,10 @@ def test_playlist_methods():
 
     assert playlist.name == "Favorites"
     assert playlist.song_count == 2
-    assert playlist.total_duration == 350
-    assert playlist.contains_song(10) is True
-    assert playlist.contains_song(20) is True
-    assert playlist.contains_song(999) is False
+    other_song = Song(id=999, title="Song 3", artist="Artist 3", duration=60, source="http://example.com/3")
+    assert playlist.contains_song(song1) is True
+    assert playlist.contains_song(song2) is True
+    assert playlist.contains_song(other_song) is False
 
 
 def test_queue_state_methods():

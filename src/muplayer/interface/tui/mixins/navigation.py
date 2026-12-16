@@ -9,7 +9,7 @@ from textual.message_pump import MessagePump
 from textual.widgets import ContentSwitcher, Input, ListView
 
 from muplayer.domain import Song
-from muplayer.infrastructure.i18n import t
+from muplayer.infrastructure.i18n import set_locale, t
 from muplayer.interface.tui.mixins.playback import PlaybackMixin
 from muplayer.interface.tui.modals import Configurations, ConfirmModal, HelpModal, SelectPlaylistModal
 from muplayer.interface.tui.views import DiscoverView, HomeView
@@ -72,9 +72,9 @@ class NavigationMixin(MessagePump):
 
     async def _async_add_to_playlist(self, playlist_name: str, song: Song) -> None:
         """Async worker delegating playlist operations to LibraryService."""
-        success, msg = await self.library_service.add_song_to_playlist(playlist_name, song)
+        success, msg_key, msg_params = await self.library_service.add_song_to_playlist(playlist_name, song)
         severity = "information" if success else "error"
-        self.notify(msg, severity=severity)
+        self.notify(t(msg_key, **msg_params), severity=severity)
 
         if success:
             playlists = await self.library_service.get_playlists()
@@ -99,8 +99,10 @@ class NavigationMixin(MessagePump):
 
     @on(SongList.RemoveSongRequested)
     async def _handle_remove_song(self, event: SongList.RemoveSongRequested) -> None:
-        success, msg = await self.library_service.remove_song_from_playlist(event.playlist_name, event.song_index)
-        self.notify(msg, severity="information" if success else "error")
+        success, msg_key, msg_params = await self.library_service.remove_song_from_playlist(
+            event.playlist_name, event.song_index
+        )
+        self.notify(t(msg_key, **msg_params), severity="information" if success else "error")
 
         if success:
             updated = await self.library_service.get_playlist_by_name(event.playlist_name)
@@ -125,8 +127,8 @@ class NavigationMixin(MessagePump):
         )
 
     async def _async_delete_playlist(self, playlist_name: str) -> None:
-        success, msg = await self.library_service.delete_playlist(playlist_name)
-        self.notify(msg, severity="information" if success else "error")
+        success, msg_key, msg_params = await self.library_service.delete_playlist(playlist_name)
+        self.notify(t(msg_key, **msg_params), severity="information" if success else "error")
 
         if success:
             playlists = await self.library_service.get_playlists()
@@ -176,6 +178,7 @@ class NavigationMixin(MessagePump):
             if new_settings:
                 self.config_service.update(**new_settings)
                 if "language" in new_settings:
+                    set_locale(new_settings["language"])
                     self._refresh_ui_translations()
                 if "theme" in new_settings:
                     self.theme = new_settings["theme"]

@@ -9,7 +9,8 @@ from muplayer.interface.tui.modals import TerminalTooSmallScreen
 
 def _create_test_app() -> MuPlayer:
     playback = MagicMock()
-    playback.set_volume.return_value = 50
+    playback.set_volume.return_value = True
+    playback.get_volume.return_value = 50
     library = MagicMock()
     library.get_playlists = AsyncMock(return_value=[])
     search = MagicMock()

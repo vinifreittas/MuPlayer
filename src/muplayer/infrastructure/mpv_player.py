@@ -112,10 +112,6 @@ class MPVPlayerAdapter(AudioPort):
         logger.debug("Resuming player. (is_paused before: %s)", bool(self.player.pause))
         self.is_paused = False
 
-    def toggle_pause(self) -> None:
-        logger.debug("Toggling player pause state.")
-        self.is_paused = not self.is_paused
-
     def close(self) -> None:
         if self._player is not None:
             try:

@@ -57,24 +57,18 @@ class PlaybackService:
         return self.audio_player.is_paused
 
     @property
-    def current_position(self) -> int:
-        return self._current_position
-
-    @property
     def is_shuffling(self) -> bool:
         return self._queue.is_shuffling
-
-    @is_shuffling.setter
-    def is_shuffling(self, value: bool) -> None:
-        self._queue.is_shuffling = value
 
     @property
     def is_repeating(self) -> bool:
         return self._queue.is_repeating
 
-    @is_repeating.setter
-    def is_repeating(self, value: bool) -> None:
-        self._queue.is_repeating = value
+    def toggle_shuffle(self) -> bool:
+        return self._queue.toggle_shuffle()
+
+    def toggle_repeat(self) -> bool:
+        return self._queue.toggle_repeat()
 
     # ------------------------------------------------------------------
     # Queue management
@@ -248,13 +242,14 @@ class PlaybackService:
     def get_volume(self) -> int:
         return self.audio_player.volume
 
-    def set_volume(self, volume: int) -> int:
+    def set_volume(self, volume: int) -> bool:
         new_vol = max(0, min(100, volume))
         self.audio_player.volume = new_vol
-        return new_vol
+        return True
 
     def adjust_volume(self, delta: int) -> int:
-        return self.set_volume(self.audio_player.volume + delta)
+        self.set_volume(self.audio_player.volume + delta)
+        return self.get_volume()
 
     # ------------------------------------------------------------------
     # Navigation
@@ -272,8 +267,8 @@ class PlaybackService:
     # Progress
     # ------------------------------------------------------------------
 
-    def update_progress(self) -> tuple[int, bool]:
-        """Updates the current playback position."""
+    def sync_progress(self) -> tuple[int, bool]:
+        """Synchronizes and returns the current playback position."""
         if not self._is_playing or not self._queue.active_song or self.audio_player.is_paused:
             return self._current_position, False
 
