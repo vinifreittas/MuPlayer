@@ -133,15 +133,18 @@ async def test_song_list_emits_remove_and_delete_events_only_for_playlists():
 
 def _make_app(playlists: list[Playlist]) -> tuple[MuPlayer, MagicMock]:
     playback = MagicMock()
-    playback.set_volume.return_value = 50
+    playback.set_volume.return_value = True
+    playback.get_volume.return_value = 50
     playback.active_song = None
 
     library = MagicMock()
     library.get_playlists = AsyncMock(return_value=playlists)
     library.get_playlist_by_name = AsyncMock(side_effect=lambda n: next((p for p in playlists if p.name == n), None))
     library.get_history = AsyncMock(return_value=[])
-    library.remove_song_from_playlist = AsyncMock(return_value=(True, "Removed"))
-    library.delete_playlist = AsyncMock(return_value=(True, "Deleted"))
+    library.remove_song_from_playlist = AsyncMock(
+        return_value=(True, "song_removed_from_playlist", {"playlist": "Rock"})
+    )
+    library.delete_playlist = AsyncMock(return_value=(True, "playlist_deleted", {"playlist": "Rock"}))
 
     search = MagicMock()
     config = MagicMock()

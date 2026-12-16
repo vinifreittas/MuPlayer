@@ -18,7 +18,7 @@ def _make_app(playlists: list[Playlist] | None = None) -> tuple[MuPlayer, MagicM
     playback.active_song = None
     playback.is_playing = False
     playback.is_loading = False
-    playback.set_volume.return_value = 50
+    playback.set_volume.return_value = True
     playback.get_volume.return_value = 50
     playback.toggle_shuffle.return_value = True
     playback.toggle_repeat.return_value = True
@@ -27,9 +27,11 @@ def _make_app(playlists: list[Playlist] | None = None) -> tuple[MuPlayer, MagicM
     library.get_playlists = AsyncMock(return_value=playlists)
     library.get_playlist_by_name = AsyncMock(side_effect=lambda n: next((p for p in playlists if p.name == n), None))
     library.get_history = AsyncMock(return_value=[])
-    library.add_song_to_playlist = AsyncMock(return_value=(True, "Added"))
-    library.remove_song_from_playlist = AsyncMock(return_value=(True, "Removed"))
-    library.delete_playlist = AsyncMock(return_value=(True, "Deleted"))
+    library.add_song_to_playlist = AsyncMock(
+        return_value=(True, "song_added_to_playlist", {"title": "Song", "playlist": "P"})
+    )
+    library.remove_song_from_playlist = AsyncMock(return_value=(True, "song_removed_from_playlist", {"playlist": "P"}))
+    library.delete_playlist = AsyncMock(return_value=(True, "playlist_deleted", {"playlist": "P"}))
 
     search = MagicMock()
     config = MagicMock()
