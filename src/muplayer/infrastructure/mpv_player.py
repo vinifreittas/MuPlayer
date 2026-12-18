@@ -10,6 +10,16 @@ from muplayer.application.ports import AudioPort
 
 logger = logging.getLogger(__name__)
 
+# Cap libmpv's demuxer cache for audio-only streaming (defaults are 150 MiB
+# forward + 50 MiB backward + 1000h cache-secs, which lets long tracks fill RAM).
+_MPV_BASE_OPTIONS: dict[str, Any] = {
+    "video": False,
+    "demuxer_max_bytes": "4MiB",
+    "demuxer_max_back_bytes": "0",
+    "cache_secs": 30,
+    "demuxer_donate_buffer": False,
+}
+
 
 def _preload_native_lib(lib_path: str) -> None:
     """Pre-loads libmpv so that python-mpv finds it without system PATH lookup."""
@@ -44,11 +54,11 @@ class MPVPlayerAdapter(AudioPort):
             import mpv
 
             try:
-                instance = mpv.MPV(video=False, ytdl=False)
-                logger.debug("MPV player initialized (ytdl=False for better RAM usage.)")
+                instance = mpv.MPV(**_MPV_BASE_OPTIONS, ytdl=False)
+                logger.debug("MPV player initialized (ytdl=False, capped demuxer cache).")
             except AttributeError:
-                instance = mpv.MPV(video=False)
-                logger.debug("MPV player initialized (minimal build without Lua/ytdl_hook.)")
+                instance = mpv.MPV(**_MPV_BASE_OPTIONS)
+                logger.debug("MPV player initialized (minimal build without Lua/ytdl_hook, capped demuxer cache).")
             return instance
         except Exception as e:
             raise RuntimeError(f"Failed to initialize MPV audio player: {e}") from e
